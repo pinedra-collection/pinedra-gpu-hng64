@@ -1,0 +1,7 @@
+rtl/pinedra/sync_fifo.sv
+rtl/pinedra/input_bridge.sv
+rtl/common/hng64_mlab.sv
+rtl/host/arm_host.sv
+rtl/host/hng64_host_ddr.sv
+rtl/memory/hng64_ddram.sv
+sim/host_tb/tb_host.sv
