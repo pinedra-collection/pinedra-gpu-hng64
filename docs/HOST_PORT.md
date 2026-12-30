@@ -173,7 +173,6 @@ The Video page has Pinedra's words at Pinedra's bits (`fpga/confstr/pinedra.txt`
 | 7 | Aspect ratio: 4:3, or the whole screen | framework, HDMI |
 | 12:8, 17:13 | CRT left/right, 2 pixels a step; up/down, a line a step; signed | core, analog; 0x48 goes before them |
 | 19:18 | CRT flicker filter: off, 3:1, 1:1 | the same |
-| 25 | `O[25],CPU,100 MHz,50 MHz;` | the ARM (0x2010) |
 | 15:0 | | set by the ARM's "HOLD" word (0x68) |
 | 62 | `R[62],Service Mode;` | the ARM (0x2018, pulsed) |
 | 63 | `R[63],Quit to Pinedra Collection;` in the string's first 96 characters | Pinedra's daemon (0x2018) |
@@ -183,7 +182,8 @@ The Video page has Pinedra's words at Pinedra's bits (`fpga/confstr/pinedra.txt`
 | 1, 5, 6, 24:20, 68:66, 76, 94 to 112, 122:121 | not used | |
 
 Crop offset is two lines, the second added to the first: both are one signed number in the option word. Options saved by a
-build before this menu keep their bits: a CPU saved as 50 MHz (bit 1) is now "31 kHz", and the CPU is 100 MHz.
+build before this menu keep their bits: a CPU saved as 50 MHz (bit 1) is now "31 kHz". The
+games' processor is fixed at 100 MHz, by the ARM; the line for it (bit 25 in `11061e2`, which does nothing) is gone.
 
 The menu mask (`H`, `h` in the text): bits 0 and 1 are Pinedra's daemon's, by the ARM's "HIDE" word (0x60 [15:0]), which is
 ORed in. The core sets bit 2 (no Debug page) and 5 (direct video: what HDMI
@@ -193,15 +193,16 @@ alone has hidden).
 character a word in [7:0], a 0 after the last, then a new number, not 0, in 0x60 [23:16] with the word's tag. The core copies
 them over the string from character 96 on, sixteen between two polls, and starts again at a new number. They replace
 everything behind the first 96 characters, so a program gives the core's own lines behind its own:
-[`docs/osd_rest.txt`](osd_rest.txt), for `pinedra_osd.py --rest`, 838 characters of the 927, which leaves 89. "CPU" and
-"Service Mode" are not in that file: they are the ARM's, at whatever bits its own lines give them. A program's lines take
+[`docs/osd_rest.txt`](osd_rest.txt), for `pinedra_osd.py --rest`, 838 characters of the 927, which leaves 89. "Service
+Mode" is not in that file: it is the ARM's, at whatever bit its own lines give it. A program's lines take
 bits 25 to 62; the core's own are from 65 up and are not touched by them.
 
 ## Pinedra's features
 
 Those of Pinedra GPU `1845ca7` (`doc/FRAMEWORK_INTERFACE.md`, "FI", and `doc/CORE.md`, "CO"). "Framework": its own files, which
 are used unchanged and have their benches there; none of those was run here. No row has been checked on a board or a screen
-from this repository.
+from this repository. By the ARM side's report the panel, a program's OSD lines, Service Mode and a virtual pad work on the
+board with `11061e2`, and 0x40 counted no line of HDMI's picture not written.
 
 | Feature | Here | How checked |
 |---|---|---|
@@ -219,7 +220,7 @@ from this repository.
 | Hidden lines and held options (FI 23; 0x60, 0x68) | reader and framework | `sim/host_tb` |
 | Pads 1 to 5, the mouse's extra word (FI 27) | reader | `sim/host_tb` |
 | Audio, its volume and filter (FI 10) | framework | not checked here |
-| Screenshots (FI 21) | framework; 0x2008 [63:32] has HDMI's buffer, 0x180 its size | `sim/host_tb`: the words |
+| Screenshots (FI 21) | not MiSTer's own: main reads memory that this framework does not write, and saves noise. 0x2008 [63:32] has HDMI's buffer, 0x180 its size, for a program to read (the ARM side's `bench/shot_on_board.py`) | `sim/host_tb`: the words |
 | Identity: 0x58, 0xC0, 0x40 | reader | `sim/host_tb` |
 
 Left out:
@@ -231,9 +232,9 @@ Left out:
 | Overlay on a turned screen (FI 31) | the framework's part is there; the core gives no turned picture, and the sets need none |
 | Integer Scale, [ARC1], [ARC2] | the framework has 4:3 and the whole screen; nothing was written in their place |
 
-**Interface level.** 0xC0 says 22, for the lines a program brings and for "CPU" at bit 25. One part below it is not there: level
-18's 0x70 and 0x78 are not acted on. The core's own level is 1. The builds `3d68342` to `6a1f3cb` say 22 too, with "CPU" at bit 1;
-their version at 0x58 is 0.1.0, and this one's 0.2.0.
+**Interface level.** 0xC0 says 22, for the lines a program brings. One part below it is not there: level
+18's 0x70 and 0x78 are not acted on. The core's own level is 1. The builds `3d68342` to `6a1f3cb` say 22 too, without the Video
+page; their version at 0x58 is 0.1.0, and this one's 0.2.0.
 
 **Position and flicker filter.** 0x48: [4:0] H, [12:8] V, both signed, [17:16] the filter, and "APOS" (0x534F5041) in the high
 word. Without that word the options count. Taken once a frame, in the vblank. The filter acts on the interlaced picture only.

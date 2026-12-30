@@ -32,9 +32,8 @@ H0P1-;
 #rel H0P1O[17:13],CRT up/down,0,+1,+2,+3,+4,+5,+6,+7,+8,+9,+10,+11,+12,+13,+14,+15,-16,-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1;
 H0P1O[19:18],CRT flicker filter,Off,Light,Full;
 -;
-# the ARM's two: it reads CPU's bit at 0x2010 when a game starts and after a reset, and presses the
-# game's test switch when 0x2018 bit 62 flips. A program with lines of its own has them among those.
-#own O[25],CPU,100 MHz,50 MHz;
+# the ARM's: it presses the game's test switch when 0x2018 bit 62 flips. A program with lines of its own has it
+# among those.
 #own R[62],Service Mode;
 O[65],Flip Screen,Off,On;
 H5O[70:69],Crop,Off,432 lines,360 lines;

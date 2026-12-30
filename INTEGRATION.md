@@ -186,10 +186,9 @@ the port's installer writes. It is `J`, not `J1`, so that keys reach the ring.
 | OSD option | Content |
 |---|---|
 | 2:1, 4:3, 7, 19:8 | Pinedra's Video page: analog video, 15 kHz lines, aspect ratio, position, flicker filter. The core's |
-| 25 | "CPU": 100 or 50 MHz, the port's to read (bit 1 in the builds whose 0x58 says 0.1.0) |
 | 62, 63 | Service Mode, Quit to Pinedra Collection: pulsed, at 0x2018 |
 | 15:0 | set by the daemon's "HOLD" word at 0x68. |
-| 25 to 62 | a program's own lines, when it gives any (0x3000): "CPU" and "Service Mode" are then among them, where the program puts them |
+| 25 to 62 | a program's own lines, when it gives any (0x3000): "Service Mode" is then among them, where the program puts it |
 | 65 and up | the core's own, which the ARM does not see: Flip Screen, Crop, Crop offset |
 
 The daemon's "HIDE" word at 0x60 is ORed into the OSD's menu mask; the core uses bits 2 and 5 of it itself. MAME's sets have

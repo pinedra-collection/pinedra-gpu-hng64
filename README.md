@@ -28,15 +28,10 @@ The behaviour follows MAME's `hng64` driver. The sets are `roadedge`, `xrally`, 
 
 ## Status
 
-- **On the board:** by the ARM side's report, with build `84e5f17` (seed 3), all seven sets start and show their pictures. In 45
-  to 60 s of attract the 3D was late at 26 vblanks in `buriki`, 10 to 28 in `bbust2`, 4 in `fatfurwa` and 0 in the other four.
-  Not explained yet. With `3440bae` (seed 4), in 48 s of attract at 15 kHz, `roadedge`'s canyon left out 10,128 lines, `buriki`
-  and `fatfurwa` none (`docs/VIDEO_2D.md`, "Tile words from a cache"). With `8183158` (seed 4), which has the canyon's fix, in
-  48 s of attract no line was left out: `roadedge` began 3 lines late at 15 kHz and 4 at 31 kHz, `buriki` (15 kHz) and
-  `fatfurwa` (both) none, with no vblank where the 3D was late; the other four sets were not run on it. Bob has not been
-  looked at on a screen. With `c8d05a1` (seed 5) no line was left out in any of the seven sets, `roadedge` began 3 late, and
-  the 3D was late at no vblank. Builds with Pinedra's framework (`3d68342` on) have not been run on a board. None of it was
-  checked from this repository.
+- **On the board:** by the ARM side's report, with `11061e2` (seed 1) all seven sets start and run, 45 s each, `fatfurwa` 35 and
+  300 s: no line left out, 9 begun late in `roadedge` and none in the others, no vblank with the 3D late, no line of HDMI's
+  picture not written. How the OSD, HDMI and the analog output look on a screen has not been judged. None of it was checked
+  from this repository.
 - **Timing:** `11061e2` seed 1 meets every clock at 100 C but the SDRAM's read data: the 3D's 100 MHz by 0.422 ns, the HDMI
   clock by 0.002 (`docs/PERF.md`, "With Pinedra's framework"). The SDRAM's read data does not close by
   analysis and works on the board (`docs/HACKS.md`).
