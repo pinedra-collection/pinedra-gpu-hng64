@@ -73,6 +73,9 @@ set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to sdram_*
 set_instance_assignment -name FAST_OUTPUT_ENABLE_REGISTER ON -to sdram_dq[*]
 set_instance_assignment -name FAST_INPUT_REGISTER ON -to sdram_dq[*]
 set_instance_assignment -name ALLOW_SYNCH_CTRL_USAGE OFF -to *|SDRAM_*
+# clk1x on a global network: 4bd3817 seeds 4 and 5 had it on a regional one, which reaches half the chip, and the SDRAM's
+# registers on the other side were left out of their I/O cells
+set_instance_assignment -name GLOBAL_SIGNAL "GLOBAL CLOCK" -to "*pll_0002:pll_inst|altera_pll:altera_pll_i|altera_cyclonev_pll:cyclonev_pll|divclk[1]"
 # the sprite list copies (rtl/video/hng64_vbus.sv) are zero-filled over 12,288 words; the default limit is 5,000
 set_global_assignment -name VERILOG_CONSTANT_LOOP_LIMIT 20000
 source files.qip

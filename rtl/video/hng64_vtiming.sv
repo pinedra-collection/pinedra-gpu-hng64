@@ -281,20 +281,23 @@ module hng64_vtiming (
         wh <= vis_h;
         wx1 <= vis_x0 + vis_w;
         wy1 <= vis_y0 + vis_h;
-        wmir <= vis_x0 + vis_x0 + vis_w - 10'd1;
-        pn_x0 <= vis_x0 + vis_w - PAN_GAP - PAN_W;
-        pn_x1 <= vis_x0 + vis_w - PAN_GAP;
-        pn_y0 <= vis_y0 + PAN_GAP;
-        pn_y1 <= vis_y0 + PAN_GAP + PAN_H;
         bd_on <= border;
-        bd_x0 <= vis_x0 + bw;
-        bd_x1 <= vis_x0 + vis_w - bw;
-        bd_y0 <= vis_y0 + 10'd8;
-        bd_y1 <= vis_y0 + vis_h - bw;
-        bk_x0 <= vis_x0 + bw + 10'd4;
-        bk_x1 <= vis_x0 + vis_w - bw - 10'd4;
-        bk_y0 <= vis_y0 + 10'd12;
-        bk_y1 <= vis_y0 + vis_h - bw - 10'd4;
+    end
+    // a clock behind the window, one adder each: from the bus's registers they missed clk2x by 1.9 ns
+    always_ff @(posedge clk) begin
+        wmir <= wx0 + wx1 - 10'd1;
+        pn_x0 <= wx1 - (PAN_GAP + PAN_W);
+        pn_x1 <= wx1 - PAN_GAP;
+        pn_y0 <= wy0 + PAN_GAP;
+        pn_y1 <= wy0 + (PAN_GAP + PAN_H);
+        bd_x0 <= wx0 + bw;
+        bd_x1 <= wx1 - bw;
+        bd_y0 <= wy0 + 10'd8;
+        bd_y1 <= wy1 - bw;
+        bk_x0 <= wx0 + (bw + 10'd4);
+        bk_x1 <= wx1 - (bw + 10'd4);
+        bk_y0 <= wy0 + 10'd12;
+        bk_y1 <= wy1 - (bw + 10'd4);
     end
     // flip turns the game's window, not the raster: line y of it shows y0 + y1 - y (fatfurwa's
     // lines 16-447 onto themselves); lines outside the window are not shown, so any line will do

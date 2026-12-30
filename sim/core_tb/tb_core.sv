@@ -120,7 +120,7 @@ module tb_core (
         .dbg_3d_up(), .dbg_vid(dvid), .dbg_spr(), .dbg_tq(), .dbg_sc(), .dbg_rc());
 
     sdram_chip_model_wide #(.MB(32)) u_chip (
-        .clk(clk2x), .SDRAM_DQ(SDRAM_DQ), .SDRAM_A(SDRAM_A), .SDRAM_BA(SDRAM_BA),
+        .clk(clk1x), .SDRAM_DQ(SDRAM_DQ), .SDRAM_A(SDRAM_A), .SDRAM_BA(SDRAM_BA),
         .SDRAM_nCS(SDRAM_nCS), .SDRAM_nWE(SDRAM_nWE), .SDRAM_nRAS(SDRAM_nRAS),
         .SDRAM_nCAS(SDRAM_nCAS));
 

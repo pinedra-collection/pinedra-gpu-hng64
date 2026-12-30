@@ -6,6 +6,7 @@
 
 module tb_vram (
     input  logic        clk,
+    input  logic        clk_ram,        // half of clk
     input  logic        reset,
     input  logic        full,
     input  logic [16:0] v_addr,
@@ -35,7 +36,7 @@ module tb_vram (
             wire         mine = full == 1'(g);
 
             hng64_sdram #(.SW(g == 1 ? 11 : 4)) u_sdram (
-                .clk(clk), .init(reset), .reset(reset),
+                .clk(clk), .clk_ram(clk_ram), .init(reset), .reset(reset),
                 .SDRAM_A(SDRAM_A), .SDRAM_DQ(SDRAM_DQ), .SDRAM_DQML(SDRAM_DQML),
                 .SDRAM_DQMH(SDRAM_DQMH), .SDRAM_BA(SDRAM_BA), .SDRAM_nCS(SDRAM_nCS),
                 .SDRAM_nWE(SDRAM_nWE), .SDRAM_nRAS(SDRAM_nRAS), .SDRAM_nCAS(SDRAM_nCAS),
@@ -46,7 +47,7 @@ module tb_vram (
                 .w_ready(o_wready[g]));
 
             sdram_chip_model_wide #(.MB(32)) u_chip (
-                .clk(clk), .SDRAM_DQ(SDRAM_DQ), .SDRAM_A(SDRAM_A), .SDRAM_BA(SDRAM_BA),
+                .clk(clk_ram), .SDRAM_DQ(SDRAM_DQ), .SDRAM_A(SDRAM_A), .SDRAM_BA(SDRAM_BA),
                 .SDRAM_nCS(SDRAM_nCS), .SDRAM_nWE(SDRAM_nWE), .SDRAM_nRAS(SDRAM_nRAS),
                 .SDRAM_nCAS(SDRAM_nCAS));
 

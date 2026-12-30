@@ -32,10 +32,10 @@ The behaviour follows MAME's `hng64` driver. The sets are `roadedge`, `xrally`, 
   300 s: no line left out, 9 begun late in `roadedge` and none in the others, no vblank with the 3D late, no line of HDMI's
   picture not written. How the OSD, HDMI and the analog output look on a screen has not been judged. None of it was checked
   from this repository.
-- **Timing:** `f8e9206` seed 1, not yet run on the board, meets every clock at 100 C but the SDRAM's read data: the 3D's
-  100 MHz by 0.375 ns, the HDMI clock by 0.200 (`docs/PERF.md`, "With Pinedra's framework"). The SDRAM's read data does not close by
-  analysis and works on the board (`docs/HACKS.md`).
-- **Fit:** 33,258 of 41,910 ALMs (79%), 528 of 553 M10K, 84 of 112 DSP blocks.
+- **Timing:** `7dd1370` seed 1, not yet run on the board, meets every clock at 100 C, the SDRAM's reads with them: the HDMI
+  clock by 0.252 ns, the 125 MHz by 0.447, the 3D's 100 MHz by 0.456, the SDRAM's reads by 2.926 (`docs/PERF.md`, "The SDRAM at
+  62.5 MHz"). Builds before it miss the SDRAM's reads by up to 2 ns.
+- **Fit:** 33,248 of 41,910 ALMs (79%), 528 of 553 M10K, 84 of 112 DSP blocks.
 - **Speed, in simulation:** a 3D frame has 1,622 K clocks of 100 MHz. The heaviest of 2,485 frames measured across the seven
   sets takes 1,451 K (`bbust2`); the other sets take 1,301 K at most. DDR3's latency on the board has not been measured.
 - **Video:** on the analog output 15 kHz interlaced by default, a field of 224 lines for each game frame, or 448 lines at

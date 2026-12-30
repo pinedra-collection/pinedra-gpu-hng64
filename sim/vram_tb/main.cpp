@@ -15,6 +15,7 @@
 //     scripts/run_verilator.sh vram_tb [+seed=N] [+ops=N] [+full=1]
 #include "Vtb_vram.h"
 #include "verilated.h"
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -75,8 +76,8 @@ int main(int argc, char **argv) {
     uint32_t w_fly_a = 0, w_fly_old = 0;
 
     auto tick = [&]() {
-        dut->clk = 0; dut->eval();
-        dut->clk = 1; dut->eval();
+        dut->clk = 0; if (cyc & 1) dut->clk_ram = 0; dut->eval();
+        dut->clk = 1; if (cyc & 1) dut->clk_ram = 1; dut->eval();
         cyc++;
     };
     // one clock: what the port took and gave is read before the edge, from the settled inputs
@@ -119,11 +120,14 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 8; i++) tick();
     dut->reset = 0;
 
-    // every word of the pool written once, whole
+    // every word of the pool written once, whole, and the clocks from one write taken to the next
+    long w_last = 0, w_min = 1 << 30, w_max = 0;
     for (uint32_t a : pool) {
         dut->w_addr = a; dut->w_data = rnd(0xffffffffu) ^ (a * 2654435761u); dut->w_be = 0xf; dut->w_we = 1;
         long guard = 0;
         do { dut->eval(); if (dut->w_ready) break; tick(); } while (++guard < 100000);
+        if (w_last) { w_min = std::min(w_min, cyc - w_last); w_max = std::max(w_max, cyc - w_last); }
+        w_last = cyc;
         step();
         dut->w_we = 0;
     }
@@ -174,8 +178,8 @@ int main(int argc, char **argv) {
     if (replies != reads) { errors++; printf("%ld replies for %ld reads%c", replies, reads, 10); }
     if (!dut->maps_ok) { errors++; printf("a way's index puts two granules in one place%c", 10); }
 
-    printf("vram: %ld reads and %ld writes at once, then %ld reads alone, %ld clocks: %s%c", mixed, writes,
-           replies - mixed, cyc, errors ? "FAIL" : "PASS", 10);
+    printf("vram: %ld reads and %ld writes at once, then %ld reads alone, %ld clocks; a write alone %ld to %ld: %s%c", mixed, writes,
+           replies - mixed, cyc, w_min, w_max, errors ? "FAIL" : "PASS", 10);
     delete dut;
     return errors ? 1 : 0;
 }

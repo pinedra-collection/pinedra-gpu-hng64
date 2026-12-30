@@ -11,12 +11,12 @@ module  pll_0002(
 	// fractional PLLs, of which the HDMI one and this are used. VCO 1000 MHz, the counters fed 500:
 	// outclk_0 divides by 5.
 	output wire outclk_0,
-	// clk1x, 62.5 MHz: the ARM's writes and hps_io.
+	// clk1x, 62.5 MHz: the ARM's writes, hps_io and SDRAM.
 	output wire outclk_1,
-	// clk2x, 125 MHz: SDRAM, DDR3 and video. Rising edges coincide with clk1x's.
+	// clk2x, 125 MHz: DDR3 and video. Rising edges coincide with clk1x's.
 	output wire outclk_2,
-	// SDRAM_CLK: clk2x at 180 degrees, the phase the Seta, Psikyo and Fuuki cores run their
-	// SDRAM at on hardware. No simulation checks it; the chip model has no clock phase.
+	// SDRAM_CLK: clk1x 13 ns late, by which the commands' hold and the read data's setup and hold
+	// have room at every corner (HyperNG64.sdc). No simulation checks it; the chip model has no clock phase.
 	output wire outclk_3,
 	// CLK_VIDEO, 50 MHz: the analog picture; rising edges meet clk2x's every 40 ns, one
 	// pixel (rtl/video/hng64_vidcdc.sv).
@@ -46,8 +46,8 @@ module  pll_0002(
 		.output_clock_frequency2("125.000000 MHz"),
 		.phase_shift2("0 ps"),
 		.duty_cycle2(50),
-		.output_clock_frequency3("125.000000 MHz"),
-		.phase_shift3("4000 ps"),
+		.output_clock_frequency3("62.500000 MHz"),
+		.phase_shift3("13000 ps"),
 		.duty_cycle3(50),
 		.output_clock_frequency4("50.000000 MHz"),
 		.phase_shift4("0 ps"),
@@ -93,6 +93,8 @@ module  pll_0002(
 		.duty_cycle17(50),
 		.pll_type("Cyclone V"),
 		.pll_subtype("Reconfigurable"),
+		// a PLL of this type is made from the counters below, not from the frequencies and phases above:
+		// scripts/check_pll.py holds the two to each other
 		.m_cnt_hi_div(5),
 		.m_cnt_lo_div(5),
 		.n_cnt_hi_div(256),
@@ -122,10 +124,10 @@ module  pll_0002(
 		.c_cnt_in_src2("ph_mux_clk"),
 		.c_cnt_bypass_en2("false"),
 		.c_cnt_odd_div_duty_en2("false"),
-		.c_cnt_hi_div3(2),
-		.c_cnt_lo_div3(2),
-		.c_cnt_prst3(3),
-		.c_cnt_ph_mux_prst3(0),
+		.c_cnt_hi_div3(4),
+		.c_cnt_lo_div3(4),
+		.c_cnt_prst3(7),
+		.c_cnt_ph_mux_prst3(4),
 		.c_cnt_in_src3("ph_mux_clk"),
 		.c_cnt_bypass_en3("false"),
 		.c_cnt_odd_div_duty_en3("false"),

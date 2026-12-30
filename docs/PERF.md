@@ -115,8 +115,8 @@ What limits them: the front engine, or in bbust2 f2130 and f5790 and fatfurwa f2
 
 Quartus 17.0, revision `HyperNG64`. Slack is setup at the slow 1100 mV 100 C model, the one the project reports. The core has to work
 from +10 to 100 C (user decision), so a build is judged on that model; Quartus's only other one is -40 C, where a miss is noted
-and does not hold a build back. `SDRAM_DQ` is the SDRAM's read data, which is known not to
-close (`docs/HACKS.md`).
+and does not hold a build back. `SDRAM_DQ` is the SDRAM's read data, which could not close at 125 MHz and was let pass up to
+`f8e9206`; it is held to like every other clock from `7dd1370` ("The SDRAM at 62.5 MHz").
 
 | Build | ALMs of 41,910 | M10K of 553 | DSP of 112 | clk3d ns | clk1x ns | CLK_VIDEO ns | SDRAM_DQ ns |
 |---|---|---|---|---|---|---|---|
@@ -422,6 +422,28 @@ no result: `quartus_fit` ended unexpectedly in both tries (error 293007), for a 
 
 `f8e9206` adds the light gun's border, in the 2D video alone: 528 M10K. Seed 1 has nothing short at -40 C but the SDRAM's
 reads (clk3d +0.307, HDMI +0.139, holds +0.087 or more). No other seed of it was finished.
+
+"met" in this table means every clock but clk2x's setup, which was not looked at beyond its worst path, the SDRAM's reads.
+`11061e2` seed 1 has 13 more endpoints short there: the panel's left and right edges from the window's register, -1.918 and
+-0.699. `f8e9206` seed 1's total, -29.903, is more than its 16 read registers can make at -1.814, so it has others too.
+
+### The SDRAM at 62.5 MHz
+
+The chip and its controller on clk1x, the chip's clock 13 ns after it, and the reads held to the constraint like every other path.
+
+| Commit | What | Why |
+|---|---|---|
+| `9ada8ca` | the controller at 62.5 MHz; a tile VRAM miss answered from the burst's first half; accesses overlap | at 125 MHz no capture phase passes both setup and hold |
+| `9b99147` | the PLL's counters for it; the panel's and border's edges from the window's own registers; the 3D's scroll in a register | `9ada8ca` changed the values the PLL file states and not the counters it is made from, and gave the chip 125 MHz; clk2x -1.655 and -1.371 |
+| `7dd1370` | clk1x on a global network | `4bd3817` seeds 4 and 5 had it on a regional one, and 10 of the 16 read registers out of their I/O cells: reads -9.990, -9.690 |
+
+| Build | Seed | clk3d | clk1x | clk2x | CLK_VIDEO | HDMI | SDRAM reads, setup / hold | SDRAM commands, setup / hold | hold | ALMs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `7dd1370` | 1 | +0.456 | +0.711 | +0.447 | +0.471 | +0.252 | +2.926 / +3.189 | +8.011 / +1.962 | +0.133 | 33,248 |
+
+At 100 C, the worse of the slow and fast models; at -40 C nothing is short either (holds +0.083 or more). 528 M10K, 84 DSP blocks.
+`scripts/video_regress.sh` passed (319) on `9b99147`. In `sim/core_tb` the longest line is `roadedge` f2060's flipped, 3,667 of 3,840
+clocks (3,421 in `f8e9206`), none late in the picture; one line of that case is not run while its frame loads (none in `f8e9206`).
 
 ## Whole runs
 

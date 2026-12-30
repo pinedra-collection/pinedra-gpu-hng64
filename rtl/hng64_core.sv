@@ -182,7 +182,7 @@ module hng64_core (
     logic [31:0] vram_data;
 
     hng64_sdram u_sdram (
-        .clk(clk2x), .init(por), .reset(por),
+        .clk(clk2x), .clk_ram(clk1x), .init(por), .reset(por),
         .SDRAM_A(SDRAM_A), .SDRAM_DQ(SDRAM_DQ), .SDRAM_DQML(SDRAM_DQML), .SDRAM_DQMH(SDRAM_DQMH),
         .SDRAM_BA(SDRAM_BA), .SDRAM_nCS(SDRAM_nCS), .SDRAM_nWE(SDRAM_nWE),
         .SDRAM_nRAS(SDRAM_nRAS), .SDRAM_nCAS(SDRAM_nCAS), .SDRAM_CLK(SDRAM_CLK),

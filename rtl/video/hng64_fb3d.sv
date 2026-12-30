@@ -173,7 +173,9 @@ module hng64_fb3d (
     end
 
     // ---- the line buffer: a 64-bit beat a write, one 16-bit pixel a read ----------------------------------
-    wire  [8:0] sx = mix_x + {~fbscroll[29], fbscroll[28:21]};    // (x + (fbscroll >> 21) + 256) & 511
+    logic [8:0] scr;                    // the scroll, registered: from the bus's register it missed clk2x by 1.4 ns
+    always_ff @(posedge clk) scr <= {~fbscroll[29], fbscroll[28:21]};
+    wire  [8:0] sx = mix_x + scr;       // (x + (fbscroll >> 21) + 256) & 511
     logic [1:0] sel_q;
     logic       have_q;
     logic [63:0] word;

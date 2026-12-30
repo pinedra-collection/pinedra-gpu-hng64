@@ -57,6 +57,13 @@ module sdram_chip_model_wide #(parameter int unsigned MB = 32) (
 		                       : {1'b0, bank, row, col[8:0]};
 	endfunction
 
+	// a sequential burst goes round within its block
+	function automatic logic [COLW-1:0] next_col(input logic [COLW-1:0] c);
+		logic [COLW-1:0] m;
+		m = COLW'(burst_words) - 1'b1;
+		next_col = (c & ~m) | ((c + 1'b1) & m);
+	endfunction
+
 	logic [12:0] open_row [0:3];   // one per bank: SDRAM_BA is two bits (it was [0:1], which misread banks 2-3)
 	logic [12:0] mode_reg;
 	wire  [2:0] cas_latency_field  = mode_reg[6:4];
@@ -74,6 +81,21 @@ module sdram_chip_model_wide #(parameter int unsigned MB = 32) (
 	logic [15:0] drive_word;
 
 	assign SDRAM_DQ = driving ? drive_word : 16'bz;
+
+	// The times between commands at 62.5 MHz, for a chip of tRCD and tRP 20 ns, tRC 66 ns and tWR 15 ns: clocks since
+	// each, all banks as one. A read's precharge starts BL clocks after it.
+	int since_act = 99, since_rd = 99, since_wr = 99, since_ref = 99;
+	always_ff @(posedge clk) begin
+		since_act <= cmd == CMD_ACTIVE ? 1 : since_act + 1;
+		since_rd  <= cmd == CMD_READ ? 1 : since_rd + 1;
+		since_wr  <= cmd == CMD_WRITE ? 1 : since_wr + 1;
+		since_ref <= cmd == CMD_AUTO_REFRESH ? 1 : since_ref + 1;
+		if (cmd == CMD_ACTIVE || cmd == CMD_AUTO_REFRESH)
+			if (since_act < 5 || since_rd < 6 || since_wr < 3 || since_ref < 5)
+				$fatal(1, "SDRAM: a row opened too soon: ACT %0d, READ %0d, WRITE %0d, REF %0d clocks before", since_act, since_rd, since_wr, since_ref);
+		if ((cmd == CMD_READ || cmd == CMD_WRITE) && (since_act < 2 || since_rd < 6))
+			$fatal(1, "SDRAM: a column command too soon: ACT %0d, READ %0d clocks before", since_act, since_rd);
+	end
 
 	always_ff @(posedge clk) begin
 		int unsigned widx;
@@ -107,7 +129,7 @@ module sdram_chip_model_wide #(parameter int unsigned MB = 32) (
 					widx        = addr_of(rbank, open_row[rbank], rcol);
 					drive_word  <= mem[widx];
 					rburst_left <= rburst_left - 1;
-					rcol        <= rcol + 1'b1;
+					rcol        <= next_col(rcol);
 				end else begin
 					rcount <= rcount - 1;
 				end
@@ -118,7 +140,7 @@ module sdram_chip_model_wide #(parameter int unsigned MB = 32) (
 					widx        = addr_of(rbank, open_row[rbank], rcol);
 					drive_word  <= mem[widx];
 					rburst_left <= rburst_left - 1;
-					rcol        <= rcol + 1'b1;
+					rcol        <= next_col(rcol);
 				end else begin
 					rstate <= R_IDLE;
 				end

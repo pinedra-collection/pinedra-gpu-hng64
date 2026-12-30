@@ -88,6 +88,7 @@ python scripts/core_prep.py $(printf '%s\n' "${caps[@]}" | tr ' ' ':') >/dev/nul
     echo "colour $B/yc_tb/Vtb_yc.exe"
     echo "crossings $B/xdom_tb/Vtb_xdom.exe"
     echo "menu-rest python scripts/mkmenu.py --check"
+    echo "pll-counters python scripts/check_pll.py"
     for s in 1 2 3 4; do echo "ring-reader:$s $B/host_tb/Vtb_host.exe +seed=$s +lat=$((20 * s)) +busy=$((10 * s))"; done
     for s in 1 2 3; do echo "tile-vram:$s $B/vram_tb/Vtb_vram.exe +seed=$s"; done
     echo "tile-vram:full $B/vram_tb/Vtb_vram.exe +seed=4 +full=1"

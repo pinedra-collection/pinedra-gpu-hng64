@@ -22,7 +22,7 @@ for bits 31:24, `hw_wdata`. As the ring's `WRITE` (0x81), three words:
 | 2 video registers | 14 | taken by the video as each line's pass starts |
 | 3 palette | 0x1000 | |
 | 4 tcram | 24 | the window is taken on a write to byte 0x08, so send 0x04 first |
-| 5 tile VRAM | 0x20000 | through a 256-word FIFO to the SDRAM, 21-27 clk2x clocks a word |
+| 5 tile VRAM | 0x20000 | through a 256-word FIFO to the SDRAM, 20 clk2x clocks a word, up to 36 behind a refresh (`sim/vram_tb`) |
 | 6 display list | 0x80 | any write to byte 0x200 queues it, with the wrap table as it stands |
 | 7 3D control | 12 | bytes 0x00 buffer control, 0x08 scroll, 0x10-0x2F texture wrap |
 | 8 set-up | 16 | below |
@@ -180,16 +180,20 @@ their defaults once.
 
 The Video page has Pinedra's words at Pinedra's bits (`fpga/confstr/pinedra.txt` there).
 
+This table is the master list of the option word's 128 bits, each in one row. `scripts/mkmenu.py --check`, a part of the
+regression, holds it against `rtl/confstr.txt` and the RTL: "core" is a bit the RTL reads. Bits 24:0 and 63 are Pinedra's to
+give out (`doc/CORE.md` there). The ARM's "HOLD" word (0x68) can set bits 15:0.
+
 | Option bits | Line | Read by |
 |---|---|---|
-| 0 | `T[0],Reset;` and `R[0],Reset and close OSD;` | the reader: ends the session |
+| 0 | `T[0],Reset;` and `R[0],Reset and close OSD;` | core: the reader ends the session |
 | 2:1 | Analog video: Auto, 31 kHz, 15 kHz. Auto is 15 kHz, or 31 with MiSTer.ini's `forced_scandoubler` | core |
 | 4:3 | 15 kHz lines: Auto and Interlaced are interlaced; Progressive shows the frames' even lines every time | core |
-| 7 | Aspect ratio: 4:3, or the whole screen | framework, HDMI |
+| 7 | Aspect ratio: 4:3, or the whole screen | core, HDMI |
 | 12:8, 17:13 | CRT left/right, 2 pixels a step; up/down, a line a step; signed | core, analog; 0x48 goes before them |
-| 19:18 | CRT flicker filter: off, 3:1, 1:1 | the same |
-| 15:0 | | set by the ARM's "HOLD" word (0x68) |
-| 62 | `R[62],Service Mode;` | the ARM (0x2018, pulsed) |
+| 19:18 | CRT flicker filter: off, 3:1, 1:1 | core, the same |
+| 61:25 | a program's own lines, below | the ARM (0x2010, 0x2018) |
+| 62 | `R[62],Service Mode;`; with a program's own lines, theirs | the ARM (0x2018, pulsed) |
 | 63 | `R[63],Quit to Pinedra Collection;` in the string's first 96 characters | Pinedra's daemon (0x2018) |
 | 65 | Flip Screen | core |
 | 70:69, 75:71 | Crop; Crop offset, signed, two lines | core, HDMI |

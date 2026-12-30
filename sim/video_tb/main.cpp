@@ -161,8 +161,8 @@ int main(int argc, char **argv) {
             ddr_q.pop_front();
         }
 
-        dut->clk = 0; dut->eval();
-        dut->clk = 1; dut->eval();
+        dut->clk = 0; if (cyc & 1) dut->clk_ram = 0; dut->eval();
+        dut->clk = 1; if (cyc & 1) dut->clk_ram = 1; dut->eval();
     };
 
     for (int i = 0; i < 8; i++) tick();

@@ -223,7 +223,7 @@ counts at 0x8008 [63:32] say when a pass was late or left out (`INTEGRATION.md`)
 
 roadedge's attract mode, in the canyon after `SNK PRESENTS` (frame 2200), leaves layer 2 enabled with a step of 127.8
 pixels a pixel along one tile row: 520 tile words a line, each in another SDRAM granule than the one before, all of one
-pen. SDRAM gives 210 granules a line and `hng64_sdram` kept four, so a pass took three lines: 11,607 clocks in
+pen. SDRAM gave 210 granules a line (240 now) and `hng64_sdram` kept four, so a pass took three lines: 11,607 clocks in
 `sim/video_tb`; in `sim/core_tb` 2,547 passes not run and 186,881 pixels wrong. On the board (`919ece3`) the count at
 0x8008 rose by 114,376 passes not run in that scene (the ARM side's run, pictures
 `C:\hng64-build\build\shots\t16\shots\20261229_094347-screen.png` on).

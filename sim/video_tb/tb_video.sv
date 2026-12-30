@@ -8,6 +8,7 @@
 
 module tb_video (
     input  logic        clk,
+    input  logic        clk_ram,        // half of clk
     input  logic        reset,
     input  logic        frame_start,
     input  logic        line_start,
@@ -88,7 +89,7 @@ module tb_video (
     wire         SDRAM_CLK, SDRAM_CKE;
 
     hng64_sdram u_sdram (
-        .clk(clk), .init(reset), .reset(reset),
+        .clk(clk), .clk_ram(clk_ram), .init(reset), .reset(reset),
         .SDRAM_A(SDRAM_A), .SDRAM_DQ(SDRAM_DQ), .SDRAM_DQML(SDRAM_DQML), .SDRAM_DQMH(SDRAM_DQMH),
         .SDRAM_BA(SDRAM_BA), .SDRAM_nCS(SDRAM_nCS), .SDRAM_nWE(SDRAM_nWE),
         .SDRAM_nRAS(SDRAM_nRAS), .SDRAM_nCAS(SDRAM_nCAS), .SDRAM_CLK(SDRAM_CLK),
@@ -98,7 +99,7 @@ module tb_video (
         .w_addr(w_addr), .w_we(w_we), .w_be(4'hF), .w_data(w_data), .w_ready(w_ready));
 
     sdram_chip_model_wide #(.MB(32)) u_chip (
-        .clk(clk), .SDRAM_DQ(SDRAM_DQ), .SDRAM_A(SDRAM_A), .SDRAM_BA(SDRAM_BA),
+        .clk(clk_ram), .SDRAM_DQ(SDRAM_DQ), .SDRAM_A(SDRAM_A), .SDRAM_BA(SDRAM_BA),
         .SDRAM_nCS(SDRAM_nCS), .SDRAM_nWE(SDRAM_nWE), .SDRAM_nRAS(SDRAM_nRAS),
         .SDRAM_nCAS(SDRAM_nCAS));
 

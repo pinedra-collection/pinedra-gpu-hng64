@@ -43,7 +43,8 @@ for one granule many times; a request for a granule that is already on its way f
 | 0x1500000 | 512 KB | tile VRAM: the ARM writes it, the video reads it every line |
 
 The rest is free. `rtl/memory/sdram/sdram.sv` runs one transaction at a time a port, port 0 the video's reads and port 1 the ARM's
-writes. A read is a 64-bit granule, two tile words, in about 18 clocks: 210 in a line's 3,840. A word is stored
+writes. It and the chip run at 62.5 MHz (`docs/PERF.md`, "The SDRAM at 62.5 MHz"). A read is a 64-bit granule, two tile words, every 8 of
+its clocks: 240 in a line's 3,840 clk2x. The word that was asked for is answered when the first half is in. A word is stored
 with its even byte in the low lane, so a big-endian word is byte-reversed both ways (`swap32`); `sim/video_tb` and `sim/core_tb`
 write through one port and read through the other.
 

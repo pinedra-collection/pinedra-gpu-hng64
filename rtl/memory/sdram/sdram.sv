@@ -41,7 +41,7 @@ module sdram
 
 	// cpu/chipset interface
 	input             init,        // init signal after FPGA config to initialize RAM
-	input             clk,         // sdram is accessed at up to 128MHz
+	input             clk,         // 62.5 MHz; the chip's own clock is made at the top level
 
 	// port 0 -- addr is the WORD address of the first of 4 sequential words
 	// making up one 64-bit read granule (low 2 bits of the word address
@@ -54,6 +54,7 @@ module sdram
 	input      [15:0] din0,
 	output     [63:0] dout0,
 	input             req0,
+	output reg        half0 = 1'b0, // follows req0 when dout0's first two words are in
 	output reg        ack0 = 1'b0,   // see PROVENANCE.md -- simulation-fidelity fix,
 	                                  // matches ack1/ack2 and `state` below
 
@@ -78,11 +79,11 @@ assign SDRAM_nCS = 0;
 assign SDRAM_CKE = 1;
 assign {SDRAM_DQMH,SDRAM_DQML} = SDRAM_A[12:11];
 
-localparam RASCAS_DELAY   = 3'd2; // tRCD: 16 ns at 125 MHz, under memtest's 3 clocks (docs/HACKS.md)
+localparam RASCAS_DELAY   = 3'd2; // tRCD: 32 ns
 localparam BURST_LENGTH   = 3'd2; // 0=1, 1=2, 2=4, 3=8, 7=full page -- 4, for one 64-bit granule
 localparam ACCESS_TYPE    = 1'd0; // 0=sequential, 1=interleaved -- sequential: burst returns
                                    // words in ascending address order, matching gfx ROM layout
-localparam CAS_LATENCY    = 3'd2; // 2/3 allowed; memtest runs 3 (docs/HACKS.md)
+localparam CAS_LATENCY    = 3'd2; // 2/3 allowed
 localparam OP_MODE        = 2'd0; // only 0 (standard operation) allowed
 localparam NO_WRITE_BURST = 1'd1; // 0=write burst enabled, 1=only single access write --
                                    // writes stay single-word; only the HPS byte-at-a-time
@@ -90,24 +91,16 @@ localparam NO_WRITE_BURST = 1'd1; // 0=write burst enabled, 1=only single access
 
 localparam MODE = { 3'b000, NO_WRITE_BURST, OP_MODE, CAS_LATENCY, ACCESS_TYPE, BURST_LENGTH};
 
-// STATE_LAST now covers 4 read-capture cycles (STATE_READ0..STATE_READ3)
-// after CAS latency elapses, not just 1 -- see PROVENANCE.md.
 localparam STATE_IDLE   = 4'd0;                // state to check the requests
 localparam STATE_START  = STATE_IDLE+4'd1;     // state in which a new command is started
 localparam STATE_CONT   = STATE_START+RASCAS_DELAY;
-// +2, NOT +1. The +1 is upstream's own STATE_READY=STATE_CONT+CAS_LATENCY+1
-// registration-delay margin (PROVENANCE.md). The second cycle is dq_in: the
-// data bus is now captured ONCE, unconditionally, into a register the I/O
-// cell can hold, and the four lanes are taken from that register a cycle
-// later. See the comment above the lane captures for why.
-// +4: the command, address and data outputs go through a register stage of their own (cmd_q
-// etc. below), so every command reaches the pins a clock later and its data comes back a clock
-// later; and the data is taken from dq_in3, two fabric registers after the I/O cell's dq_in (+5).
-localparam STATE_READ0  = STATE_CONT+CAS_LATENCY+4'd5;
-localparam STATE_READ1  = STATE_READ0+4'd1;
-localparam STATE_READ2  = STATE_READ0+4'd2;
-localparam STATE_READ3  = STATE_READ0+4'd3;
-localparam STATE_LAST   = STATE_READ3;         // last state in cycle
+// A command's state ends with the command on the pins. An access is opened from STATE_IDLE itself
+// and goes on at STATE_START+1; STATE_START has the start-up's commands. The next access opens 6
+// clocks (96 ns) after a READ, four for the burst and the precharge, and 3 (48 ns) after a WRITE, for
+// tWR and tRP. A read's last data comes in the clock after its last state (rd_p).
+localparam STATE_LAST_W = STATE_CONT+4'd2;
+localparam STATE_LAST   = STATE_CONT+4'd5;     // of a read, a refresh and the start-up's commands
+localparam int RD0      = CAS_LATENCY + 1;     // READ on the pins to its first word in dq_in, in clocks
 
 reg  [3:0] state = 4'd0;   // upstream relies on Quartus's zero-power-up default for
                             // FPGA registers (real hardware); explicit here since plain
@@ -121,7 +114,10 @@ reg        we;
 reg  [1:0] ba = 0;
 reg  [1:0] dqm;
 reg        active = 0;
-reg  [2:0] ram_req = 0;
+reg  [2:0] ram_req = 0;     // the port of the access in hand
+reg  [2:0] fly = 0;         // ports whose request was taken and is not answered
+reg  [2:0] rd_port = 0;     // the read whose data is coming,
+reg  [RD0+3:0] rd_p = 0;    // and how far it is: a bit a clock from its READ
 wire [2:0] wr = {wrl2|wrh2,wrl1|wrh1,wrl0|wrh0};
 
 // rfs_cnt/rfs/rfs2 (access-manager block below) and init_old
@@ -145,9 +141,6 @@ reg         init_old = 1'b0;
 
 reg [63:0] dout;
 reg [15:0] dq_in;    // the bus, captured once per cycle -- see the lane captures
-reg [15:0] dq_in2;   // and again in the fabric: from the I/O cell straight into the four lanes'
-                     // registers it missed 125 MHz by 1.06 ns (HyperNG64, 063e9f2)
-reg [15:0] dq_in3;   // and once more: see the lane captures
 
 assign dout0 = dout;
 assign dout1 = dout;
@@ -165,24 +158,21 @@ localparam MODE_PRE    = 2'b11;
 reg [1:0] mode;
 reg [4:0] reset=5'h1f;
 
+// the ports that ask, and the address of the first of them
+wire  [2:0] n_p    = {ack2 != req2, ack1 != req1, ack0 != req0} & ~fly;
+wire [25:1] n_addr = n_p[0] ? addr0 : n_p[1] ? addr1 : addr2;
+
 // access manager
 always @(posedge clk) begin
 	rfs_cnt <= rfs_cnt + 1'd1;
-	// 670, not upstream's 850. The MT48LC16M16 needs 8192 auto-refresh
-	// commands per 64 ms = one every 7.8125 us. At this project's
-	// 85.909091 MHz clk_sys, 850 cycles is 9.90 us -- 27% OVER spec. That
-	// is a real violation, not a margin: during the multi-second 14.7 MB
-	// ROM download the refresh is also deferred by traffic (rfs <= rfs2
-	// below), and address 0 is written FIRST, so the reset vector sits
-	// longest of all before the CPU reads it. Symptom was non-deterministic
-	// ROM corruption -- the same .mra read back correct on one load and
-	// corrupt on the next. 670 cycles = 7.80 us, just inside spec.
-	if (rfs_cnt == 670) begin
+	// 8192 refreshes in 64 ms are one every 7.8125 us, 488 clocks of 62.5 MHz; traffic can put one off
+	// by an access.
+	if (rfs_cnt == 470) begin
 		rfs <= 1;
 		rfs_cnt <= 0;
 	end
 
-	if (rfs_cnt == 335) rfs2 <= 1;   // half of the interval above
+	if (rfs_cnt == 235) rfs2 <= 1;   // half of the interval above
 
 	if(state == STATE_IDLE && mode == MODE_NORMAL) begin
 		if (rfs) begin
@@ -192,37 +182,41 @@ always @(posedge clk) begin
 			we <= 0;
 			dqm <= 2'b00;
 			active <= 0;
-			state <= STATE_START;
+			ram_req <= 0;
+			state <= STATE_START+4'd1;
 		end
-		else if (ack0 != req0) begin
+		else if (n_p[0]) begin
 			{a25,ba,a} <= addr0;
 			data <= din0;
 			we <= wr[0];
 			dqm <= wr[0] ? ~{wrh0,wrl0} : 2'b00;
 			active <= 1;
-			ram_req[0] <= 1;
+			ram_req <= 3'd1;
+			fly[0] <= 1;
 			rfs <= rfs2;
-			state <= STATE_START;
+			state <= STATE_START+4'd1;
 		end
-		else if (ack1 != req1) begin
+		else if (n_p[1]) begin
 			{a25,ba,a} <= addr1;
 			data <= din1;
 			we <= wr[1];
 			dqm <= wr[1] ? ~{wrh1,wrl1} : 2'b00;
 			active <= 1;
-			ram_req[1] <= 1;
+			ram_req <= 3'd2;
+			fly[1] <= 1;
 			rfs <= rfs2;
-			state <= STATE_START;
+			state <= STATE_START+4'd1;
 		end
-		else if (ack2 != req2) begin
+		else if (n_p[2]) begin
 			{a25,ba,a} <= addr2;
 			data <= din2;
 			we <= wr[2];
 			dqm <= wr[2] ? ~{wrh2,wrl2} : 2'b00;
 			active <= 1;
-			ram_req[2] <= 1;
+			ram_req <= 3'd4;
+			fly[2] <= 1;
 			rfs <= rfs2;
-			state <= STATE_START;
+			state <= STATE_START+4'd1;
 		end
 	end
 
@@ -246,34 +240,35 @@ always @(posedge clk) begin
 	// docs/LESSONS_LEARNED.md).
 	//
 	// With dq_in the pin path is fixed by the I/O cell, and dq_in -> dout is
-	// an ordinary register-to-register path that STA times completely. The
-	// burst is one cycle longer; STATE_READ0 carries the +2.
-	// dq_in2 feeds only dq_in3, so it can sit by the pins: feeding the four lanes, the Fitter put
-	// it beside them, 6.4 ns of routing from the I/O cell (-0.42 ns at clk2x, 1e45b50 seed 6649).
+	// an ordinary register-to-register path that STA times completely.
 	dq_in  <= SDRAM_DQ;
-	dq_in2 <= dq_in;
-	dq_in3 <= dq_in2;
 
-	// Burst-of-4 read capture: one 16-bit lane per cycle across the four
-	// STATE_READ0..STATE_READ3 cycles, ascending address order (lane 0 =
-	// lowest address = dout[15:0]) matching ACCESS_TYPE=sequential above.
-	// Write completion (ack, no data capture) shares STATE_READ3 for a
-	// single uniform completion point -- see PROVENANCE.md for why.
-	if (state == STATE_READ0 && ram_req && !we) dout[15:0]  <= dq_in3;
-	if (state == STATE_READ1 && ram_req && !we) dout[31:16] <= dq_in3;
-	if (state == STATE_READ2 && ram_req && !we) dout[47:32] <= dq_in3;
-	if (state == STATE_READ3 && ram_req) begin
-		if (!we) dout[63:48] <= dq_in3;
-		active <= 0;
-		ram_req <= 0;
-		if (ram_req[0]) ack0 <= req0;
-		else if (ram_req[1]) ack1 <= req1;
-		else if (ram_req[2]) ack2 <= req2;
+	// Burst-of-4 read capture: one 16-bit lane per cycle, in the burst's order: from the
+	// word asked for up, and round within the granule (dout[15:0] the word asked for). The states are by then
+	// at the next access, whose own data is at least four clocks behind.
+	rd_p <= {rd_p[RD0+2:0], state == STATE_CONT && active && !we};
+	if (state == STATE_CONT && active && !we) rd_port <= ram_req;
+	if (rd_p[RD0])   dout[15:0]  <= dq_in;
+	if (rd_p[RD0+1]) begin
+		dout[31:16] <= dq_in;
+		if (rd_port[0]) half0 <= req0;
+	end
+	if (rd_p[RD0+2]) dout[47:32] <= dq_in;
+	if (rd_p[RD0+3]) begin
+		dout[63:48] <= dq_in;
+		if (rd_port[0]) begin ack0 <= req0; fly[0] <= 0; end
+		if (rd_port[1]) begin ack1 <= req1; fly[1] <= 0; end
+		if (rd_port[2]) begin ack2 <= req2; fly[2] <= 0; end
+	end
+	if (state == STATE_CONT && active && we) begin
+		if (ram_req[0]) begin ack0 <= req0; fly[0] <= 0; end
+		if (ram_req[1]) begin ack1 <= req1; fly[1] <= 0; end
+		if (ram_req[2]) begin ack2 <= req2; fly[2] <= 0; end
 	end
 
 	if(mode != MODE_NORMAL || state != STATE_IDLE || reset) begin
 		state <= state + 4'd1;
-		if(state == STATE_LAST) state <= STATE_IDLE;
+		if(state == STATE_LAST || (state == STATE_LAST_W && mode == MODE_NORMAL && active && we)) state <= STATE_IDLE;
 	end
 end
 
@@ -308,43 +303,24 @@ reg         dq_oe = 1'b0;
 reg  [15:0] dq_out;
 assign SDRAM_DQ = dq_oe ? dq_out : 16'bz;
 
-// THE PINS' REGISTERS TAKE A COPY. The command, address, bank and data are worked out into the
-// *_q registers in the fabric, and the I/O cells' registers copy them a clock later. Decoded from
-// the state, mode and init counter straight into the I/O cells, around the chip, they missed the
-// 125 MHz clock by up to 1.9 ns (HyperNG64, eba8a65); now only a register-to-register path
-// reaches them. Everything moves together, so the data comes back a clock later too (STATE_READ0).
-reg   [2:0] cmd_q = CMD_NOP;
-reg  [12:0] a_q;
-reg   [1:0] ba_q;
-reg         oe_q = 1'b0;
-reg  [15:0] dqo_q;
 initial {SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE} = CMD_NOP;
 always @(posedge clk) begin
-	{SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE} <= cmd_q;
-	SDRAM_A  <= a_q;
-	SDRAM_BA <= ba_q;
-	dq_oe    <= oe_q;
-	dq_out   <= dqo_q;
-end
+	if(state == STATE_START) SDRAM_BA <= 2'b00;
 
-always @(posedge clk) begin
-	if(state == STATE_START) ba_q <= (mode == MODE_NORMAL) ? ba : 2'b00;
-
-	oe_q <= 1'b0;
+	dq_oe <= 1'b0;
 	casex({active,we,mode,state})
-		{2'bXX, MODE_NORMAL, STATE_START}: cmd_q <= active ? CMD_ACTIVE : CMD_AUTO_REFRESH;
 		{2'b11, MODE_NORMAL, STATE_CONT }: begin
-			cmd_q <= CMD_WRITE;
-			oe_q  <= 1'b1;
-			dqo_q <= data;
+			{SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE} <= CMD_WRITE;
+			dq_oe  <= 1'b1;
+			dq_out <= data;
 		end
-		{2'b10, MODE_NORMAL, STATE_CONT }: cmd_q <= CMD_READ;
+		{2'b10, MODE_NORMAL, STATE_CONT }: {SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE} <= CMD_READ;
 
 		// init
-		{2'bXX,    MODE_LDM, STATE_START}: cmd_q <= CMD_LOAD_MODE;
-		{2'bXX,    MODE_PRE, STATE_START}: cmd_q <= CMD_PRECHARGE;
+		{2'bXX,    MODE_LDM, STATE_START}: {SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE} <= CMD_LOAD_MODE;
+		{2'bXX,    MODE_PRE, STATE_START}: {SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE} <= CMD_PRECHARGE;
 
-		                          default: cmd_q <= CMD_NOP;
+		                          default: {SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE} <= CMD_NOP;
 	endcase
 
 	if(mode == MODE_NORMAL) begin
@@ -360,19 +336,24 @@ always @(posedge clk) begin
 			// the upstream split, a 4-word burst starting at word address N
 			// silently read from rows N, N+1, N+2, N+3 at column 0 each
 			// time -- wrong data, not just misaligned. See PROVENANCE.md.
-			STATE_START: a_q <= a[22:10];
+			STATE_IDLE: begin
+				SDRAM_A  <= n_addr[22:10];
+				SDRAM_BA <= n_addr[24:23];
+				if (rfs)       {SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE} <= CMD_AUTO_REFRESH;
+				else if (|n_p) {SDRAM_nRAS, SDRAM_nCAS, SDRAM_nWE} <= CMD_ACTIVE;
+			end
 			// A10 = auto-precharge; A9 = byte address bit 25, which is column
 			// bit 9 on a 64 MB chip (13 row x 10 column x 4 bank) and ignored by
 			// the 32 MB chip (9 column bits) -- so the low 32 MB map identically
 			// on both modules. This is the 128 MB module's layout: 2 x 64 MB, the
 			// second chip selected by byte address bit 26, which this core does
 			// not use (FG-3 needs 56.5 MB).
-			STATE_CONT:  a_q <= {dqm, 1'b1, a25, a[9:1]};
+			STATE_CONT:  SDRAM_A <= {dqm, 1'b1, a25, a[9:1]};
 		endcase
 	end
-	else if(mode == MODE_LDM && state == STATE_START) a_q <= MODE;
-	else if(mode == MODE_PRE && state == STATE_START) a_q <= 13'b0010000000000;
-	else a_q <= 0;
+	else if(mode == MODE_LDM && state == STATE_START) SDRAM_A <= MODE;
+	else if(mode == MODE_PRE && state == STATE_START) SDRAM_A <= 13'b0010000000000;
+	else SDRAM_A <= 0;
 end
 
 // Upstream drives SDRAM_CLK via an altddio_out megafunction instance here

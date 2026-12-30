@@ -60,4 +60,4 @@ J,A,B,X,Y,L,R,Select,Start,L2,R2,L3,R3;
 jn,A,B,X,Y,L,R,Select,Start,L2,R2,L3,R3;
 v,0;
 # the number arm_host writes at 0x58 (RELEASE)
-V,v0.3.0
+V,v0.3.1

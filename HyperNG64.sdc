@@ -9,7 +9,7 @@ create_clock -name clk3_50 -period 20.000 [get_ports clk3_50]
 # The PLLs' clocks. The framework's: 100 MHz (u_pll; its 25 and 200 MHz outputs drive nothing), the
 # HDMI pixel clock as the PLL makes it before main has set a mode, 148.5 MHz (u_hpll), the audio
 # clock (u_apll). The core's (u_hng|pll), VCO 1000 MHz: counter[0] clk3d (100), counter[1] clk1x
-# (62.5), counter[2] clk2x (125), counter[3] the SDRAM clock (125 at 180 degrees), counter[4]
+# (62.5), counter[2] clk2x (125), counter[3] the SDRAM clock (62.5, 13 ns after clk1x), counter[4]
 # clk_vid (50). clk1x, clk2x, the SDRAM clock and clk_vid rely on sharing it: clk2x is exactly twice
 # clk1x (hng64_core.sv), and the display crosses from clk2x to clk_vid through registers only
 # (hng64_vidcdc.sv).
@@ -111,7 +111,6 @@ if {$::quartus(nameofexecutable) ne "quartus_sta"} {
 
 # SDRAM: the daughterboard's chip, clocked by counter[3] through a DDIO output to the sdram_clk pin (its clock is made above). The
 # chip numbers are the MS32 and Seta cores', from Psikyo (CL2; which part they are for is not recorded).
-# Reads do not close at 125 MHz, and no capture phase would: docs/HACKS.md.
 set sdram_tAC   6.0    ;# memory CLK -> data valid, max
 set sdram_tOH   2.7    ;# memory CLK -> data hold, min
 set sdram_tDS   1.5    ;# memory input setup
@@ -121,9 +120,8 @@ set sdram_board_min 0.1
 # read data crosses the board twice: the clock out to the chip, the data back
 set_input_delay -clock sdram_clk_pin -max [expr {$sdram_tAC + 2 * $sdram_board}]     [get_ports {sdram_dq[*]}]
 set_input_delay -clock sdram_clk_pin -min [expr {$sdram_tOH + 2 * $sdram_board_min}] [get_ports {sdram_dq[*]}]
-# dq_in: rtl/memory/sdram/sdram.sv captures the bus there, every cycle, in the I/O cell, on the clk2x edge
-# 12 ns after the chip edge that drives the data (the READ reaches the pins a clock after cmd_q; CL2;
-# dq_in, dq_in2, then the lane at STATE_READ0). No hold multicycle: a burst changes the data every
+# dq_in: rtl/memory/sdram/sdram.sv captures the bus there, every cycle, in the I/O cell, on the clk1x edge
+# 19 ns after the chip edge that drives the data: the second one after it. No hold multicycle: a burst changes the data every
 # clock, so the hold check belongs on the edge before that one, the default.
 set sdram_dq_regs [get_registers {*sdram:u_sdram|dq_in[*]}]
 if {[get_collection_size $sdram_dq_regs] > 0} {
