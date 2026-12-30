@@ -200,7 +200,7 @@ int main(int argc, char **argv) {
     arm.epoch = rd32(CTRL + 0x30) >> 20;
     auto up = [&]() {
         until([&] { return rd32(CTRL + 0x10) == TAG && rd32(CTRL + 0x3C) == 0xFFFFFFFF; }, 20000, "identity");
-        if (rd32(CTRL + 0x14) != 1 || rd64(CTRL + 0xC0) != ((uint64_t)TAG << 32 | 0x00010016) || rd64(CTRL + 0x58) != 0x20000ull || rd64(CTRL + 0x18) != 0)
+        if (rd32(CTRL + 0x14) != 1 || rd64(CTRL + 0xC0) != ((uint64_t)TAG << 32 | 0x00010016) || rd64(CTRL + 0x58) != 0x30000ull || rd64(CTRL + 0x18) != 0)
             FAIL("identity words");
         if (rd64(CTRL + 0x180) != 0x46524D50ull || rd64(CTRL + 0x188) != 0x01C002003F400000ull || rd64(CTRL + 0x190) != 2048) FAIL("the frame's descriptor");
         if (rd64(CTRL + 0x8010) != 5ull << 32) FAIL("the panel's words: %016llX", (unsigned long long)rd64(CTRL + 0x8010));

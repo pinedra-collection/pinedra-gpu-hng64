@@ -300,6 +300,7 @@ hng64_core u_core
 	.fb_pub(fb_pub), .fb_pub_t(), .fb_live(fb_live), .fb_scan(fb_scan), .fb_drop(fb_drop),
 	.flip(status[65]),
 	.ilace(ilace), .prog(prog), .pos_h(pos_h), .pos_v(pos_v), .mix(pos_mix),
+	.border(status[77]),
 
 	.SDRAM_A(SDRAM_A), .SDRAM_DQ(SDRAM_DQ), .SDRAM_DQML(SDRAM_DQML), .SDRAM_DQMH(SDRAM_DQMH),
 	.SDRAM_BA(SDRAM_BA), .SDRAM_nCS(SDRAM_nCS), .SDRAM_nWE(SDRAM_nWE),
@@ -330,7 +331,8 @@ wire [1:0] scan;
 hng64_fbsel u_fbsel
 (
 	.clk(clk), .vbl(hdmi_vbl), .live(x_live), .pub(x_pub),
-	.crop(opt[70:69]), .crop_ofs(opt[75:71]), .fill(opt[7]), .wait_max(x_wait),
+	.crop(opt[77] ? 2'd0 : opt[70:69]),   // a crop would take the light gun's border off
+	 .crop_ofs(opt[75:71]), .fill(opt[7]), .wait_max(x_wait),
 	.fb_base(fb_base), .fb_w(fb_w), .fb_h(fb_h), .fb_stride(fb_stride), .pic_fill(pic_fill),
 	.scan(scan), .hdmi_wait(hdmi_wait)
 );

@@ -27,7 +27,7 @@ module arm_host #(
     parameter logic [15:0] LEVEL    = 16'd1,                // this core's interface
     parameter logic [15:0] SHARED   = 16'd22,               // Pinedra's, its shared parts
     parameter logic [31:0] FEATURES = 32'd5,                // 0x8014: bit 0 the panel, bit 2 a program's OSD lines
-    parameter logic [47:0] RELEASE  = 48'h0000_0002_0000,   // major, minor, patch
+    parameter logic [47:0] RELEASE  = 48'h0000_0003_0000,   // major, minor, patch
     parameter int          POLL     = 1024,                 // clocks
     parameter int          RST_CLKS = 64                    // brd_rst's length at least
 ) (

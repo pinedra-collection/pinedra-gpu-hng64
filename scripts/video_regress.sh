@@ -73,6 +73,10 @@ python scripts/core_prep.py $(printf '%s\n' "${caps[@]}" | tr ' ' ':') >/dev/nul
     echo "fatfurwa:1320:core-il-mix $B/core_tb/Vtb_core.exe +set=fatfurwa +frame=1320 +ilace=1 +posv=5 +mix=2"
     echo "fatfurwa:1320:core-prog $B/core_tb/Vtb_core.exe +set=fatfurwa +frame=1320 +ilace=1 +prog=1"
     echo "sams64:2500:core-prog-flip $B/core_tb/Vtb_core.exe +set=sams64 +frame=2500 +ilace=1 +prog=1 +flip=1 +posv=7"
+    # the light gun's border: as it is, flipped, at 15 kHz
+    echo "bbust2:2130:border $B/core_tb/Vtb_core.exe +set=bbust2 +frame=2130 +border=1"
+    echo "bbust2:2130:border-flip $B/core_tb/Vtb_core.exe +set=bbust2 +frame=2130 +border=1 +flip=1"
+    echo "bbust2:2130:border-il-mix $B/core_tb/Vtb_core.exe +set=bbust2 +frame=2130 +border=1 +ilace=1 +mix=2"
     # the ARM's panel over the picture, on the display and in HDMI's buffer; fatfurwa's window is 432 lines
     echo "fatfurwa:1320:panel $B/core_tb/Vtb_core.exe +set=fatfurwa +frame=1320 +panel=1"
     echo "fatfurwa:1320:panel-flip $B/core_tb/Vtb_core.exe +set=fatfurwa +frame=1320 +panel=1 +flip=1"

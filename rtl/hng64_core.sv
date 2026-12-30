@@ -66,6 +66,7 @@ module hng64_core (
     input  logic        ilace,          // 15 kHz: a field a frame (hng64_vtiming)
     input  logic        prog,           // ... of the even lines every time
     input  logic signed [4:0] pos_h, pos_v,     // the analog picture's position, and its flicker filter
+    input  logic        border,         // a Sinden light gun's white border
     input  logic  [1:0] mix,
 
     // SDRAM
@@ -321,7 +322,7 @@ module hng64_core (
         .dbg_busy(vid_busy), .dbg_spr(dbg_spr), .dbg_tq(dbg_tq), .dbg_sc(dbg_sc), .dbg_rc(dbg_rc), .dbg_we(), .dbg_x(), .dbg_pix());
 
     hng64_vtiming u_timing (
-        .clk(clk2x), .reset(por), .blank(board_reset), .flip(flip), .ilace(ilace), .prog(prog), .pos_h(pos_h), .pos_v(pos_v), .mix(mix), .slow(slow), .retimed(retimed),
+        .clk(clk2x), .reset(por), .blank(board_reset), .flip(flip), .ilace(ilace), .prog(prog), .pos_h(pos_h), .pos_v(pos_v), .mix(mix), .border(border), .slow(slow), .retimed(retimed),
         .vis_x0(vis_x0), .vis_y0(vis_y0), .vis_w(vis_w), .vis_h(vis_h),
         .ce_pix(ce_pix), .hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank), .f1(f1),
         .r(r), .g(g), .b(b),

@@ -12,6 +12,7 @@ module tb_core (
     input  logic        flip,
     input  logic        ilace, prog,
     input  logic signed [4:0] pos_h, pos_v,
+    input  logic        border,
     input  logic  [1:0] mix,
     output logic        slow, retimed,
 
@@ -102,7 +103,7 @@ module tb_core (
         .ev_valid(ev_valid), .ev_ready(ev_ready), .ev_vblank(ev_vblank), .ev_clear(ev_clear),
         .ev_frame(ev_frame), .ev_line(ev_line),
         .st_frames(st_frames), .st_late(st_late), .vid_frame(vid_frame),
-        .board_reset(board_reset), .flip(flip), .ilace(ilace), .prog(prog), .pos_h(pos_h), .pos_v(pos_v), .mix(mix), .slow(slow), .retimed(retimed),
+        .board_reset(board_reset), .flip(flip), .ilace(ilace), .prog(prog), .pos_h(pos_h), .pos_v(pos_v), .mix(mix), .border(border), .slow(slow), .retimed(retimed),
         .fb_pub(fb_pub), .fb_pub_t(), .fb_live(fb_live), .fb_scan(fb_scan), .fb_drop(fb_drop),
         .m_read(1'b0), .m_write(1'b0), .m_addr(32'd0), .m_burst(11'd0), .m_be(4'd0), .m_be_hi(4'd0),
         .m_wdata(32'd0), .m_wdata_hi(32'd0), .m_waitn(), .m_rvalid(), .m_rdata(), .m_rdata_hi(),

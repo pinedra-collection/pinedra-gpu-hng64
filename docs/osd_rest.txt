@@ -24,4 +24,4 @@ R[0],Reset and close OSD;
 J,A,B,X,Y,L,R,Select,Start,L2,R2,L3,R3;
 jn,A,B,X,Y,L,R,Select,Start,L2,R2,L3,R3;
 v,0;
-V,v0.2.0;
+V,v0.3.0;

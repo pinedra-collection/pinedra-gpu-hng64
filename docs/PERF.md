@@ -409,6 +409,7 @@ equal on `scripts/bench_3d`'s 25 captures after each cut; `scripts/video_regress
 | `1fd19b4` | 5 | missed | -0.215 | +1.469 | +0.159 | +0.066 | +0.117 | 33,139 | clk3d: the walker's `deadL` into `pIn`, 2 endpoints |
 | `11061e2` | 4 | missed | +0.072 | +1.119 | +0.295 | -0.013 | +0.131 | 33,248 | the HDMI clock |
 | `11061e2` | 1 | met | +0.422 | +1.391 | +0.131 | +0.002 | +0.114 | 33,161 | |
+| `f8e9206` | 1 | met | +0.375 | +1.205 | +0.209 | +0.200 | +0.124 | 33,258 | |
 
 `6a1f3cb` seed 5 has nothing short at -40 C either (clk3d +0.244, holds +0.134 or more). It is the only seed of that
 commit that was finished. The scaler's path is one route from a memory to a DSP block with no logic in it, in a file kept as
@@ -418,6 +419,9 @@ upstream has it: it was the HDMI clock's worst in `3d68342`, `11141f2` and `6a1f
 `6a1f3cb`. The 3D's RTL is unchanged, so `bench_3d` was not run again. `11061e2` seed 1 has nothing short at -40 C but the
 SDRAM's reads (clk3d +0.138, holds +0.030 or more); its smallest margin at 100 C is the HDMI clock's 0.002, the scaler's `xs` into `ra`, one endpoint. Seed 3 gave
 no result: `quartus_fit` ended unexpectedly in both tries (error 293007), for a reason not found.
+
+`f8e9206` adds the light gun's border, in the 2D video alone: 528 M10K. Seed 1 has nothing short at -40 C but the SDRAM's
+reads (clk3d +0.307, HDMI +0.139, holds +0.087 or more). No other seed of it was finished.
 
 ## Whole runs
 

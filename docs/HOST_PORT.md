@@ -157,6 +157,21 @@ The ARM's 132 x 70 picture, over the finished picture on the analog output and i
   the picture. At 15 kHz a field has every other row.
 - **Off** (bit 0 clear) it costs one read a frame.
 
+## The border
+
+A white outline of the picture, by which a Sinden light gun's camera finds the screen (`rtl/video/hng64_vtiming.sv`). It is
+for `bbust2`, the only light gun game, and shows all the time the option is on. The core does not know the game, so the line is
+in no menu but the one `bbust2`'s program gives, in the text behind its own lines (`--rest`), in the place of the Crop lines:
+
+```
+O[77],Sinden border,Off,On;
+```
+
+Without that line the bit stays 0, off. White 16 pixels wide at the sides and the bottom, 8 lines at the top, and 4 black
+pixels inside it; on HDMI and the analog output alike, over the picture's own pixels and the panel, not turned by Flip Screen. While it is on, Crop
+does nothing. The widths are the default of KonamiM2's core for 512 x 384; not tried with a gun. Nothing the ARM reads
+depends on it. The aim and the trigger are the ARM's.
+
 ## The menu
 
 The menu's text is `rtl/confstr.txt`, 1,024 characters in the framework's memory (`conf_rom.sv`). The core's name is "Pinedra
@@ -179,7 +194,8 @@ The Video page has Pinedra's words at Pinedra's bits (`fpga/confstr/pinedra.txt`
 | 65 | Flip Screen | core |
 | 70:69, 75:71 | Crop; Crop offset, signed, two lines | core, HDMI |
 | 86:81 | the Debug page, in `HyperNG64_stp` only | core |
-| 1, 5, 6, 24:20, 68:66, 76, 94 to 112, 122:121 | not used | |
+| 77 | the light gun's border: off, on. Not in the core's own menu: a line of `bbust2`'s ("The border") | core |
+| 5, 6, 24:20, 64, 68:66, 76, 80:78, 127:87 | not used | |
 
 Crop offset is two lines, the second added to the first: both are one signed number in the option word. Options saved by a
 build before this menu keep their bits: a CPU saved as 50 MHz (bit 1) is now "31 kHz". The

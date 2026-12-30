@@ -41,6 +41,7 @@ H5O[70:69],Crop,Off,432 lines,360 lines;
 # in the option word, the first its high bits.
 H5O[75:73],Crop offset,0,+4,+8,+12,-16,-12,-8,-4;
 H5O[72:71],Crop offset +,0,1,2,3;
+# Bit 77 is the light gun's border. Its line is in bbust2's lines alone, not here (docs/HOST_PORT.md, "The border").
 -;
 #stp H2P2,Debug;
 #stp H2P2-;
@@ -59,4 +60,4 @@ J,A,B,X,Y,L,R,Select,Start,L2,R2,L3,R3;
 jn,A,B,X,Y,L,R,Select,Start,L2,R2,L3,R3;
 v,0;
 # the number arm_host writes at 0x58 (RELEASE)
-V,v0.2.0
+V,v0.3.0

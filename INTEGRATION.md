@@ -189,7 +189,7 @@ the port's installer writes. It is `J`, not `J1`, so that keys reach the ring.
 | 62, 63 | Service Mode, Quit to Pinedra Collection: pulsed, at 0x2018 |
 | 15:0 | set by the daemon's "HOLD" word at 0x68. |
 | 25 to 62 | a program's own lines, when it gives any (0x3000): "Service Mode" is then among them, where the program puts it |
-| 65 and up | the core's own, which the ARM does not see: Flip Screen, Crop, Crop offset |
+| 65 and up | the core's own, which the ARM does not see: Flip Screen, Crop, Crop offset, and a Sinden light gun's border (77), whose line only `bbust2`'s menu has ([`docs/HOST_PORT.md`](docs/HOST_PORT.md), "The border") |
 
 The daemon's "HIDE" word at 0x60 is ORed into the OSD's menu mask; the core uses bits 2 and 5 of it itself. MAME's sets have
 no DIP switches. The core's name in MiSTer's menu is "Pinedra HyperNG64", and its settings file `Pinedra HyperNG64.CFG`.

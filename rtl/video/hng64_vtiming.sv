@@ -55,6 +55,11 @@
 // in every set's window. Its row for line L is asked for as the pass that renders L starts, a pass
 // before L's pixels come through; the rows of even and odd lines are kept apart (pan_bank).
 //
+// THE BORDER (`border`) is for a Sinden light gun, whose camera finds the screen by a white outline: the window's
+// outermost pixels white, 16 at the sides and the bottom and 8 at the top, where the scores are, and inside
+// that 4 black ones, so that nothing bright in the game touches the white. Over the panel, and not turned by flip.
+// The widths are KonamiM2's default for its 512 x 384 monitor (decoryah/Arcade-KonamiM2_MiSTer, rtl/m2_guns.sv). Taken in vblank.
+//
 // FOR THE ARM. vid_frame counts the vblanks, at line 448; vid_pass is the last line whose pass has
 // started since, once vid_pass_v says one has. It is the line before flip turns it. The raster runs
 // from power-up, with a black picture until the board is out of reset (`blank`), so the OSD can be
@@ -70,6 +75,7 @@ module hng64_vtiming (
     input  logic signed [4:0] pos_h,    // the picture right by 2 pixels a step
     input  logic signed [4:0] pos_v,    // ... and down by a line
     input  logic  [1:0] mix,            // interlaced: a line with the one under it, 1 3:1, 2 1:1
+    input  logic        border,         // the light gun's
     input  logic  [9:0] vis_x0,         // the game's window (hng64_vbus.sv), taken in vblank
     input  logic  [9:0] vis_y0,
     input  logic  [9:0] vis_w,
@@ -264,6 +270,9 @@ module hng64_vtiming (
         if (reset) f1 <= 1'b0;
     end
 
+    logic       bd_on = 1'b0;
+    logic [9:0] bd_x0, bd_x1, bd_y0, bd_y1, bk_x0, bk_x1, bk_y0, bk_y1;     // inside the white, inside the black
+    localparam logic [9:0] bw = 10'd16;
     always_ff @(posedge clk) if (line_begin && v_next == 10'd450) begin
         flip_f <= flip;
         wx0 <= vis_x0;
@@ -277,6 +286,15 @@ module hng64_vtiming (
         pn_x1 <= vis_x0 + vis_w - PAN_GAP;
         pn_y0 <= vis_y0 + PAN_GAP;
         pn_y1 <= vis_y0 + PAN_GAP + PAN_H;
+        bd_on <= border;
+        bd_x0 <= vis_x0 + bw;
+        bd_x1 <= vis_x0 + vis_w - bw;
+        bd_y0 <= vis_y0 + 10'd8;
+        bd_y1 <= vis_y0 + vis_h - bw;
+        bk_x0 <= vis_x0 + bw + 10'd4;
+        bk_x1 <= vis_x0 + vis_w - bw - 10'd4;
+        bk_y0 <= vis_y0 + 10'd12;
+        bk_y1 <= vis_y0 + vis_h - bw - 10'd4;
     end
     // flip turns the game's window, not the raster: line y of it shows y0 + y1 - y (fatfurwa's
     // lines 16-447 onto themselves); lines outside the window are not shown, so any line will do
@@ -380,7 +398,7 @@ module hng64_vtiming (
 
     // a pixel's three clocks from the mixer: `a` its place on the screen; `b` whether that is in the
     // window and under the panel, whose pixel has been asked for; `c` with the panel's pixel there
-    logic        a_we = 1'b0, b_we = 1'b0, c_we = 1'b0, a_v, b_v, c_v, b_in, c_in, b_hit, c_hit;
+    logic        a_we = 1'b0, b_we = 1'b0, c_we = 1'b0, a_v, b_v, c_v, b_in, c_in, b_hit, c_hit, b_bd, b_bk;
     logic  [8:0] a_x, b_x, c_x, a_dx, b_dx, c_dx;
     logic  [9:0] a_line, b_line, c_line;
     logic [23:0] a_rgb, b_rgb, c_rgb;
@@ -403,14 +421,16 @@ module hng64_vtiming (
         b_rgb  <= a_rgb;
         b_in   <= {1'b0, a_dx} >= wx0 && {1'b0, a_dx} < wx1 && a_line >= wy0 && a_line < wy1;
         b_hit  <= pan_on && {1'b0, a_dx} >= pn_x0 && {1'b0, a_dx} < pn_x1 && a_line >= pn_y0 && a_line < pn_y1;
+        b_bd   <= bd_on && ({1'b0, a_dx} < bd_x0 || {1'b0, a_dx} >= bd_x1 || a_line < bd_y0 || a_line >= bd_y1);
+        b_bk   <= bd_on && ({1'b0, a_dx} < bk_x0 || {1'b0, a_dx} >= bk_x1 || a_line < bk_y0 || a_line >= bk_y1);
         c_we   <= b_we;
         c_v    <= b_v;
         c_x    <= b_x;
         c_dx   <= b_dx;
         c_line <= b_line;
-        c_rgb  <= b_rgb;
+        c_rgb  <= b_bk ? {24{b_bd}} : b_rgb;
         c_in   <= b_in;
-        c_hit  <= b_hit && b_in;
+        c_hit  <= b_hit && b_in && !b_bk;
         fp_we  <= c_we && c_v;
         fp_x   <= c_dx;
         fp_y   <= c_line[8:0];

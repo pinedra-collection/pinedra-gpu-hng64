@@ -22,6 +22,8 @@
 // clocks (60 Hz) it takes the buffer named then, and no burst may write to it or to the one named.
 // The bursts cost the model's DDR3 +wcost clocks a word (1), which the reads behind them wait.
 //
+// +border=1: the light gun's border, drawn into the model's frame too. Not with +panel, which is read by the pixel it covers.
+//
 // +panel=1: the ARM's panel (hng64_panel). Two copies, at 0x31A00000 and 0x31A08000; at each vblank
 // the copy the word at 0x8010 does not name gets a new picture and then the word names it, as the ARM
 // does it. The frame compared has to show one such picture whole, where the panel lies, on the display
@@ -88,6 +90,7 @@ int main(int argc, char **argv) {
     const uint64_t gap = strtoull(arg("gap", "0").c_str(), nullptr, 10);   // clocks DDR3 spends on a read command besides its words
     const uint64_t wcost = strtoull(arg("wcost", "1").c_str(), nullptr, 10); // ... and on a word of a write burst
     const int panel = atoi(arg("panel", "0").c_str());
+    const int border = atoi(arg("border", "0").c_str());
     uint64_t ddr_at = 0;               // when DDR3 is through with the reads it has
 
     // ---- DDR3: the ROM regions from 0x33000000 as the ARM has them, each on a 1 MB boundary (below
@@ -217,6 +220,7 @@ int main(int argc, char **argv) {
     dut->ilace = ilace;
     dut->prog = prog;
     dut->mix = uint8_t(mix);
+    dut->border = uint8_t(border);
     dut->pos_h = uint8_t(posh & 31);
     dut->pos_v = uint8_t(posv & 31);
     dut->por = 1;
@@ -542,6 +546,12 @@ int main(int argc, char **argv) {
     std::vector<uint32_t> canvas(512 * 448, 0);
     for (size_t i = 0; i < np && i < shown.size(); i++) {
         auto model = [&](size_t j) {
+            if (border) {
+                const size_t x = j % win[2], y = j / win[2], bw = 16;
+                auto out = [&](size_t k) { return x < bw + k || x >= win[2] - bw - k || y < 8 + k || y >= win[3] - bw - k; };
+                if (out(0)) return 0xffffffu;
+                if (out(4)) return 0u;
+            }
             const size_t o = 16 + 3 * (flip ? 2 * np - 1 - j : j);
             return uint32_t(want[o]) << 16 | uint32_t(want[o + 1]) << 8 | want[o + 2];
         };
