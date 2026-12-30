@@ -3,7 +3,10 @@
 #
 # Every captured frame, RTL against the software model: every enabled tilemap layer, the sprite
 # layer, the mixer, the 2D block end to end, the rasteriser, the 3D, and the whole core driven by
-# ring commands, plain and flipped; and the ring reader against a model of the ARM. RUN FROM THE REPO ROOT.
+# ring commands, plain, flipped and interlaced, with the picture it writes for HDMI and the ARM's panel;
+# the ring reader against a model of the ARM; tile VRAM's port against a model; the crossings between
+# the framework's clock and the core's; and the menu's rest file against the menu text.
+# RUN FROM THE REPO ROOT.
 #
 #     scripts/video_regress.sh [set ...]        # default: every set; JOBS=8 at once
 #
@@ -17,7 +20,9 @@ sets=${*:-"sams64 sams64_2 fatfurwa buriki roadedge xrally bbust2"}
 B=obj_verilator
 LOG=$B/regress.log
 
-for tb in tilemap_tb sprite_tb mixer_tb video_tb raster_tb g3d_tb core_tb crt_tb host_tb; do
+mkdir -p $B
+python scripts/mk_yc_sin.py $B/yc_sin.hex
+for tb in tilemap_tb sprite_tb mixer_tb video_tb raster_tb g3d_tb core_tb vidcdc_tb fbsel_tb yc_tb host_tb vram_tb romcache_tb xdom_tb; do
     scripts/run_verilator.sh $tb --build || { echo "$tb does not build"; exit 1; }
 done
 
@@ -56,11 +61,33 @@ python scripts/core_prep.py $(printf '%s\n' "${caps[@]}" | tr ' ' ':') >/dev/nul
         echo "$s:$f:3D $B/g3d_tb/Vtb_g3d.exe +cap=$d +tex=$rom-textures0.bin +verts=$rom-verts.bin"
         echo "$s:$f:core $B/core_tb/Vtb_core.exe +set=$s +frame=$f"
         echo "$s:$f:core-flip $B/core_tb/Vtb_core.exe +set=$s +frame=$f +flip=1"
+        echo "$s:$f:core-il $B/core_tb/Vtb_core.exe +set=$s +frame=$f +ilace=1"
     done
     # the start-up's texture blocking, once: it is 16 MB whatever the capture
     echo "sams64:2500:blocking $B/raster_tb/Vtb_raster.exe +cap=debug/sams64-f2500 +tex=debug/rom/sams64-textures0.bin"
-    echo "crt-adjust $B/crt_tb/Vtb_crt.exe"
+    echo "sams64:2500:core-il-flip $B/core_tb/Vtb_core.exe +set=sams64 +frame=2500 +ilace=1 +flip=1 +posh=-16 +posv=-16"
+    # the analog picture's position at its ends and between, the flicker filter, 15 kHz progressive
+    echo "sams64:2500:core-pos-down $B/core_tb/Vtb_core.exe +set=sams64 +frame=2500 +posh=15 +posv=15"
+    echo "sams64:2500:core-pos-up $B/core_tb/Vtb_core.exe +set=sams64 +frame=2500 +flip=1 +posh=-16 +posv=-16"
+    echo "sams64:2500:core-il-down $B/core_tb/Vtb_core.exe +set=sams64 +frame=2500 +ilace=1 +posh=15 +posv=15 +mix=1"
+    echo "fatfurwa:1320:core-il-mix $B/core_tb/Vtb_core.exe +set=fatfurwa +frame=1320 +ilace=1 +posv=5 +mix=2"
+    echo "fatfurwa:1320:core-prog $B/core_tb/Vtb_core.exe +set=fatfurwa +frame=1320 +ilace=1 +prog=1"
+    echo "sams64:2500:core-prog-flip $B/core_tb/Vtb_core.exe +set=sams64 +frame=2500 +ilace=1 +prog=1 +flip=1 +posv=7"
+    # the ARM's panel over the picture, on the display and in HDMI's buffer; fatfurwa's window is 432 lines
+    echo "fatfurwa:1320:panel $B/core_tb/Vtb_core.exe +set=fatfurwa +frame=1320 +panel=1"
+    echo "fatfurwa:1320:panel-flip $B/core_tb/Vtb_core.exe +set=fatfurwa +frame=1320 +panel=1 +flip=1"
+    echo "sams64:2500:panel-il $B/core_tb/Vtb_core.exe +set=sams64 +frame=2500 +panel=1 +ilace=1"
+    echo "sams64:2500:panel-il-flip $B/core_tb/Vtb_core.exe +set=sams64 +frame=2500 +panel=1 +ilace=1 +flip=1"
+    echo "sams64:2500:panel-off $B/core_tb/Vtb_core.exe +set=sams64 +frame=2500 +panel=2"
+    echo "video-crossing $B/vidcdc_tb/Vtb_vidcdc.exe"
+    echo "hdmi-waiting $B/fbsel_tb/Vtb_fbsel.exe"
+    echo "colour $B/yc_tb/Vtb_yc.exe"
+    echo "crossings $B/xdom_tb/Vtb_xdom.exe"
+    echo "menu-rest python scripts/mkmenu.py --check"
     for s in 1 2 3 4; do echo "ring-reader:$s $B/host_tb/Vtb_host.exe +seed=$s +lat=$((20 * s)) +busy=$((10 * s))"; done
+    for s in 1 2 3; do echo "tile-vram:$s $B/vram_tb/Vtb_vram.exe +seed=$s"; done
+    echo "tile-vram:full $B/vram_tb/Vtb_vram.exe +seed=4 +full=1"
+    for s in 1 2 3 4; do echo "tile-rom:$s $B/romcache_tb/Vtb_romcache.exe +seed=$s"; done
 } | xargs -P "$JOBS" -L1 bash -c 'check "$@"' _ | tee -a $LOG
 echo "$(grep -c '^ok' $LOG) passed, $(grep -c '^FAILED' $LOG) failed"
 ! grep '^FAILED' $LOG

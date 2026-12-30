@@ -106,8 +106,13 @@ static void edge2(bool with1x) {
     t->eval();
 }
 
+// the menu text as arm_host writes it
+static uint8_t str[1024];
+static unsigned str_n, str_low;
+
 // one clk1x clock
 static void clock1() {
+    if (t->str_we) { str[t->str_wa] = t->str_wd; str_n++; if (t->str_wa < 96) str_low++; }
     t->hw_ready = (int)rnd(100) < ready_pct && !t->brd_rst;
     t->ev_ready = (int)rnd(100) < ready_pct / 4 && !t->brd_rst;
     t->eval();
@@ -122,7 +127,7 @@ static void clock1() {
     if (etake) { got(e); n_ev++; }
     edge2(false);
     if (rnd(700) == 0) t->st_frames = (uint64_t)rnd32() << 32 | rnd32();
-    if (rnd(5000) == 0) t->st_late = rnd32();
+    if (rnd(5000) == 0) t->st_late = (uint64_t)rnd32() << 32 | rnd32();
 }
 template <class F> static bool until(F f, uint64_t limit, const char *what) {
     uint64_t e = now + limit;
@@ -182,6 +187,8 @@ int main(int argc, char **argv) {
     for (auto &b : mem) b = (uint8_t)rand();
     // what an earlier core left: a tail, an epoch, OSD words with their tags
     wr32(CTRL + 0x60, 0xFFFF); wr32(CTRL + 0x64, 0x45444948); wr32(CTRL + 0x68, 0xFFFFFFFF); wr32(CTRL + 0x6C, 0x444C4F48);
+    wr32(CTRL + 0x48, 0x00020F0F); wr32(CTRL + 0x4C, 0x534F5041); wr32(CTRL + 0x50, 0x1000); wr32(CTRL + 0x54, 0x54494157);
+    t->disp_base = 0x3F500000; t->st_mem = 0x0000000700000009ull;
     t->rst = 1; t->restart = 1; t->status = 0; t->traffic = 1;
     for (int i = 0; i < 20; i++) clock1();
     t->rst = 0;
@@ -193,13 +200,33 @@ int main(int argc, char **argv) {
     arm.epoch = rd32(CTRL + 0x30) >> 20;
     auto up = [&]() {
         until([&] { return rd32(CTRL + 0x10) == TAG && rd32(CTRL + 0x3C) == 0xFFFFFFFF; }, 20000, "identity");
-        if (rd32(CTRL + 0x14) != 1 || rd64(CTRL + 0xC0) != ((uint64_t)TAG << 32 | 0x00010011) || rd64(CTRL + 0x58) != 0x10000ull || rd64(CTRL + 0x18) != 0)
+        if (rd32(CTRL + 0x14) != 1 || rd64(CTRL + 0xC0) != ((uint64_t)TAG << 32 | 0x00010016) || rd64(CTRL + 0x58) != 0x20000ull || rd64(CTRL + 0x18) != 0)
             FAIL("identity words");
+        if (rd64(CTRL + 0x180) != 0x46524D50ull || rd64(CTRL + 0x188) != 0x01C002003F400000ull || rd64(CTRL + 0x190) != 2048) FAIL("the frame's descriptor");
+        if (rd64(CTRL + 0x8010) != 5ull << 32) FAIL("the panel's words: %016llX", (unsigned long long)rd64(CTRL + 0x8010));
     };
+    wr32(CTRL + 0x8010, 0x31A00001); wr32(CTRL + 0x8014, 0);
     up();
-    if (rd64(CTRL + 0x60) || rd64(CTRL + 0x68)) FAIL("OSD words kept");
+    if (rd64(CTRL + 0x60) || rd64(CTRL + 0x68) || rd64(CTRL + 0x48) || rd64(CTRL + 0x50)) FAIL("an earlier core's words kept");
     for (int i = 0; i < 5000; i++) clock1();             // the old epoch's ring is left alone (expect is empty)
     if (t->osd_hide) FAIL("an earlier core's lines hidden");
+    // the position and the flicker filter: the options' until 0x48 has its tag, then 0x48's, whatever the options say
+    auto pos = [&](unsigned h, unsigned v, unsigned mix, const char *what) {
+        for (int i = 0; i < 3 * POLL; i++) clock1();
+        if ((t->pos_h & 31) != h || (t->pos_v & 31) != v || t->pos_mix != mix) FAIL("%s: position %u, %u, filter %u", what, t->pos_h & 31, t->pos_v & 31, t->pos_mix);
+    };
+    pos(0, 0, 0, "after the load");
+    t->status = 21u << 8 | 9u << 13 | 2u << 18; pos(21, 9, 2, "the options'");
+    wr32(CTRL + 0x48, 0x0001031Eu); pos(21, 9, 2, "0x48 without its tag");
+    wr32(CTRL + 0x4C, 0x534F5041); pos(30, 3, 1, "0x48's");
+    t->status = 0; pos(30, 3, 1, "0x48's after a change of the options");
+    wr32(CTRL + 0x4C, 0); pos(0, 0, 0, "the tag gone");
+    // the wait for a frame
+    if (t->wait_max) FAIL("an earlier core's wait");
+    wr32(CTRL + 0x50, 0xFF1F47D0); for (int i = 0; i < 3 * POLL; i++) clock1();
+    if (t->wait_max) FAIL("a wait without its tag");
+    wr32(CTRL + 0x54, 0x54494157); for (int i = 0; i < 3 * POLL; i++) clock1();
+    if (t->wait_max != 0x1F47D0) FAIL("the wait %06X", t->wait_max);
     wr32(CTRL + 0x60, 0x0005); wr32(CTRL + 0x64, 0x45444948);
     // options held: bits 6:1 at 0x2A; hps_io's answer is the option word taking opt_new
     wr32(CTRL + 0x68, 0x007E002A); wr32(CTRL + 0x6C, 0x444C4F48); t->status = 0x100000001000ull;
@@ -289,26 +316,55 @@ int main(int argc, char **argv) {
         }
         in_session = false; cmds += arm.cmds; total += taken;
     }
-    // the input ring: a key, pad 0, pads 1 and 2 with their sticks changing in one clock, then pad 1 twice
-    // before the first is written; the options, a pulsed line, the display word
+    // a program's OSD lines: taken at a new number, 928 characters from 0x3000 to the text's 96 on; a
+    // number given while they are copied starts the copy again; the same number or 0 copies nothing
+    {
+        auto lines = [&](unsigned num, unsigned salt) {
+            for (unsigned i = 0; i < 928; i++) { wr32(CTRL + 0x3000 + 8 * i, 0xABCDEF00u | ((i * 7 + salt) & 0xFF)); wr32(CTRL + 0x3004 + 8 * i, 0x55AA55AA); }
+            wr32(CTRL + 0x60, num << 16 | 0x0005); wr32(CTRL + 0x64, 0x45444948);
+        };
+        auto same = [&](unsigned salt) { for (unsigned i = 0; i < 928; i++) if (str[96 + i] != ((i * 7 + salt) & 0xFF)) return false; return true; };
+        for (int k = 0; k < 3000; k++) clock1();
+        if (str_n) FAIL("%u characters written with no lines given", str_n);
+        lines(1, 3);
+        until([&] { return str_n >= 928; }, 58 * (POLL + 400) + 4000, "the lines' copy");
+        for (int k = 0; k < 4 * POLL; k++) clock1();
+        if (str_n != 928 || str_low || !same(3)) FAIL("the lines: %u characters, %u below 96, %s", str_n, str_low, same(3) ? "right" : "wrong");
+        if (t->osd_hide != 5) FAIL("lines hidden %04X with a number given", t->osd_hide);
+        lines(2, 91);
+        until([&] { return str_n >= 928 + 320; }, 30 * (POLL + 400), "the second copy");
+        lines(3, 200);
+        until([&] { return same(200); }, 70 * (POLL + 400), "the copy begun again");
+        unsigned n = str_n;
+        lines(3, 17); lines(0, 17);
+        for (int k = 0; k < 6 * POLL; k++) clock1();
+        if (str_n != n + 0 && !same(200)) FAIL("the lines copied again with no new number");
+        for (int k = 0; k < 62 * POLL; k++) clock1();
+        if (!same(200) || str_low) FAIL("the lines changed with no new number (%u characters)", str_n - n);
+    }
+    // the input ring: a key, pad 0, then the framework's events for pads 1 and 2 as they come; the options,
+    // a pulsed line, the display word
     for (int k = 0; k < 2000; k++) clock1();
     uint32_t n0 = rd32(CTRL + 0x2000); if (n0 > 100000) n0 = 0;
     uint32_t trig = rd32(CTRL + 0x201C);
     t->ps2_key ^= 0x600 | 0x16; for (int k = 0; k < 400; k++) clock1();
     t->joy0 = 0x810; for (int k = 0; k < 400; k++) clock1();
-    t->joy1 = 0x021; t->joy1_l = 0x7F81; t->joy2 = 0x1F000; t->joy2_l = 0x0180; for (int k = 0; k < 800; k++) clock1();
-    t->joy1 = 0x022; for (int k = 0; k < 3; k++) clock1();
-    t->joy1 = 0x024; t->joy2 = 0; for (int k = 0; k < 800; k++) clock1();
+    static const uint64_t pe[7] = {5ull << 32 | 0x021, 6ull << 32 | 0x7F81, 7ull << 32 | 0x1F000, 8ull << 32 | 0x0180, 5ull << 32 | 0x022,
+        6ull << 32 | 0x1107F, 7ull << 32};
+    for (int i = 0; i < 7; i++) { t->pad_ev = (~t->pad_ev & 1ull << 36) | pe[i]; for (int k = 0; k < 200; k++) clock1(); }
     t->status |= 1ull << 25; for (int k = 0; k < 10; k++) clock1();
     t->status |= 3ull << 62; for (int k = 0; k < 100; k++) clock1();
     t->status &= ~(3ull << 62); for (int k = 0; k < 600; k++) clock1();
     for (unsigned v = 0x1234; v < 0x1237; v++) {
         t->vid_frame = v; for (int k = 0; k < 500; k++) clock1();
-        if (rd32(CTRL + 0x2008) != v || rd32(CTRL + 0x200C) != 0) FAIL("display word %08X %08X, expected %04X", rd32(CTRL + 0x200C), rd32(CTRL + 0x2008), v);
+        if (v == 0x1235) { wr32(CTRL + 0x50, 0); for (int k = 0; k < 3 * POLL; k++) clock1(); }
+        if (rd64(CTRL + 0x40) != t->st_mem) FAIL("0x40: %016llX", (unsigned long long)rd64(CTRL + 0x40));
+        t->st_mem += 0x100000003ull;
+        if (rd32(CTRL + 0x2008) != (v | (v > 0x1235 ? 0x20000u : 0x60000u)) || rd32(CTRL + 0x200C) != 0x3F500000) FAIL("display word %08X %08X, expected %04X", rd32(CTRL + 0x200C), rd32(CTRL + 0x2008), v);
     }
     uint32_t n1 = rd32(CTRL + 0x2000);
     static const uint64_t ev[9] = {1ull << 44 | 0x216, 3ull << 44 | 0x810, 5ull << 44 | 0x021, 6ull << 44 | 0x7F81, 7ull << 44 | 0x1F000,
-        8ull << 44 | 0x0180, 5ull << 44 | 0x022, 5ull << 44 | 0x024, 7ull << 44};
+        8ull << 44 | 0x0180, 5ull << 44 | 0x022, 6ull << 44 | 0x1107F, 7ull << 44};
     if (n1 != n0 + 9) FAIL("%u input events, expected 9", n1 - n0);
     for (int i = 0; i < 9; i++) {
         uint64_t e = rd64(CTRL + 0x2800 + 8 * ((n0 + i) & 255)), x = ev[i] | (uint64_t)((n0 + i) & 0xFFFF) << 48;

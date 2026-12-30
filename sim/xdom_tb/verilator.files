@@ -1,0 +1,3 @@
+rtl/common/hng64_mlab.sv
+rtl/common/hng64_xdom.sv
+sim/xdom_tb/tb_xdom.sv

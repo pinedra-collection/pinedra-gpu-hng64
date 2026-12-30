@@ -58,7 +58,13 @@ QUARTUS_BIN = None
 # cannot catch that; presence is asserted separately. Add each name in the
 # commit that adds the module it names, so the gate grows with the design.
 REQUIRED_INSTANCES = (
-    "hps_io",                          # the framework's HPS interface
+    "hng64_top:u_hng",                 # the core, in the framework's top
+    "ctl_core:u_ctl",                  # the framework's commands from main
+    "vid_scale:u_scale",               # HDMI's scaler
+    "osd_layer:u_osd_h",               # the menu over HDMI's picture
+    "osd_layer:u_osd_a",               # ... and over the analog one
+    "mem_guard:u_g1",                  # the core's memory port
+    "snd_ring:u_snd",                  # the ARM's sound
     "hng64_core:u_core",               # the video and the 3D
     "hng64_host:u_host",               # the ARM's write stream
     "arm_host:u_arm",                  # the ARM's ring reader
@@ -69,8 +75,9 @@ REQUIRED_INSTANCES = (
     "hng64_video:u_video",             # the 2D video block
     "u_sdram|sdram:u_sdram",           # the SDRAM controller, inside hng64_sdram
     "hng64_ddram:u_ddr",               # the DDR3 transport
-    "hng64_crt:u_crt",                 # CRT Adjust
-    "video_freak:video_freak",         # HDMI scaling and crop
+    "hng64_panel:u_panel",             # the ARM's panel
+    "hng64_fbout:u_fbout",             # HDMI's picture
+    "hng64_vidcdc:u_vidcdc",           # the analog picture's clock crossing
 )
 
 # Macros the design needs defined in the .qsf, and what breaks without each.
@@ -106,7 +113,7 @@ def read_slacks(summary):
         except (IndexError, ValueError):
             continue
         tns = lines[i + 2].split(":", 1)[1].strip()
-        if "emu|pll" in clk:
+        if "u_hng|pll" in clk:
             print("worst clk_sys setup: Slack : %.3f / TNS   : %s" % (slack, tns))
         if slack < 0:
             out.append((clk[-58:], slack, tns))

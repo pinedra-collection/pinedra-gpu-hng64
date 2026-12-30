@@ -18,6 +18,12 @@
 // takes single beats from a FIFO head, issued when the granted client is not reading, or before
 // reads once the FIFO reports itself half full. Writes take no place in the reply queue.
 //
+// The picture's writer (hng64_fbout) has a port of its own, for bursts of BLEN words: from b_req
+// nothing else is taken into the issue queue until the word with b_last has been, so the burst's
+// words follow one another at the port, the first with the address and the length. They go through
+// the same two entries as everything else. A burst once begun is always finished: its writer is
+// reset with this module only.
+//
 // Clients in PRIO (the video engines, which must finish a line before it is shown) go before
 // every other client and before the writer, and the other clients leave RESERVE of the in-flight
 // limit to them. Round robin alone gave a video engine one read in eight while the 3D was busy:
@@ -29,6 +35,7 @@ module hng64_ddram #(
     parameter logic [N-1:0] PRIO = '0,   // clients served first
     parameter logic [N-1:0] ORD = '0,    // clients whose reads must not pass the writer's writes
     parameter int RESERVE = 8,           // of LIMIT, kept for PRIO clients
+    parameter int BLEN = 128,            // words of the picture writer's burst
     parameter logic [N-1:0][3:0] LEN = {N{4'd1}}   // words a read, by client: 1, 4 or 8
 ) (
     input  logic        clk,
@@ -52,6 +59,14 @@ module hng64_ddram #(
     input  logic        w_urgent,        // the FIFO is half full: go before reads
     input  logic        w_free,          // this write is not in order with any ORD client's reads
     output logic        w_ready,
+
+    // the picture's writer: b_addr holds for the burst, b_take takes b_din
+    input  logic        b_req,
+    input  logic [28:0] b_addr,
+    input  logic [63:0] b_din,
+    input  logic        b_valid,
+    input  logic        b_last,
+    output logic        b_take,
 
     // byte offsets from the core's DDR3 base, 8-aligned. A request is held until ready.
     input  logic [27:0] c_addr [0:N-1],
@@ -94,6 +109,7 @@ module hng64_ddram #(
     // entry's f_we: choosing on the way in put the write-or-read decision (wr_sel, from the held
     // write) in front of 100 bits' selects (1.1 ns over clk2x).
     logic          f_we   [0:1];
+    logic          f_bw   [0:1];             // a word of the picture writer's burst
     logic   [28:0] f_waddr [0:1];
     logic   [28:0] f_raddr [0:1];
     logic   [63:0] f_din  [0:1];
@@ -104,6 +120,12 @@ module hng64_ddram #(
     // acc is f_n != 2, a register set from f_n's next value: compared, it was in front of every
     // client's take into the held requests (0.46 ns over clk2x, 102 endpoints, bc6546a seed 1)
     logic          acc;
+    // the same for the picture writer's burst (bm): while it lasts acc is 0, so nothing below
+    // that takes a request sees room
+    logic          acc_b, bm;
+    wire           b_issue = acc_b && b_valid;
+    wire           bm_n    = bm ? !(b_issue && b_last) : b_req;
+    assign         b_take  = b_issue;
     wire           f_pop = f_n != 2'd0 && !DDRAM_BUSY;
 
     assign DDRAM_RD   = f_n != 2'd0 && !f_we[f_rp];
@@ -111,7 +133,7 @@ module hng64_ddram #(
     assign DDRAM_ADDR = f_we[f_rp] ? f_waddr[f_rp] : f_raddr[f_rp];
     assign DDRAM_DIN  = f_din[f_rp];
     assign DDRAM_BE   = f_we[f_rp] ? f_be[f_rp] : 8'hFF;
-    assign DDRAM_BURSTCNT = f_we[f_rp] ? 8'd1 : 8'(f_len[f_rp]);
+    assign DDRAM_BURSTCNT = f_we[f_rp] ? (f_bw[f_rp] ? 8'(BLEN) : 8'd1) : 8'(f_len[f_rp]);
 
     // ---- each client's requests, held here ---------------------------------------------------------
     // A client's requests go into two entries of its own (o_h the head, o_t behind it, o_n of them),
@@ -272,6 +294,8 @@ module hng64_ddram #(
             tk_len  <= 4'd0;
             f_n     <= 2'd0;
             acc     <= 1'b1;
+            acc_b   <= 1'b0;
+            bm      <= 1'b0;
             f_rp    <= 1'b0;
             f_wp    <= 1'b0;
             asked   <= 1'b0;
@@ -284,16 +308,25 @@ module hng64_ddram #(
             // write pointer passes them, so only the pointer and count wait on rd_take
             if (acc) begin
                 f_we[f_wp]    <= w_issue;
+                f_bw[f_wp]    <= 1'b0;
                 f_waddr[f_wp] <= h_addr;
                 f_raddr[f_wp] <= {4'b0011, o_h[gnt]};
                 f_din[f_wp]   <= h_din;
                 f_be[f_wp]    <= h_be;
                 f_len[f_wp]   <= LEN[gnt];
+            end else if (acc_b) begin
+                f_we[f_wp]    <= 1'b1;
+                f_bw[f_wp]    <= 1'b1;
+                f_waddr[f_wp] <= b_addr;
+                f_din[f_wp]   <= b_din;
+                f_be[f_wp]    <= 8'hFF;
             end
-            if (w_issue || rd_take) f_wp <= !f_wp;
+            if (w_issue || rd_take || b_issue) f_wp <= !f_wp;
             if (f_pop) f_rp <= !f_rp;
-            f_n <= f_n + 2'(w_issue || rd_take) - 2'(f_pop);
-            acc <= f_n + 2'(w_issue || rd_take) - 2'(f_pop) != 2'd2;
+            f_n   <= f_n + 2'(w_issue || rd_take || b_issue) - 2'(f_pop);
+            bm    <= bm_n;
+            acc   <= !bm_n && f_n + 2'(w_issue || rd_take || b_issue) - 2'(f_pop) != 2'd2;
+            acc_b <=  bm_n && f_n + 2'(w_issue || rd_take || b_issue) - 2'(f_pop) != 2'd2;
             if (rd_take) begin
                 q[q_w[6:0]] <= gnt;
                 q_w <= q_w + 8'd1;

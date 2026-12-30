@@ -45,8 +45,17 @@ case class TexCache(c: RasterConfig, setBits: Int = 10, fifoDepth: Int = 256, fi
   val entry = io.i.haltWhen(clearing)
   val entryIdx = TexCache.line(entry.f.addr)(setBits - 1 downto 0)
   val tagRd = entry.m2sPipe()                         // its RAMs are read as it is loaded
-  val tagQ = tagRam.map(_.readSync(entryIdx, entry.fire))
-  val newerQ = newer.readSync(entryIdx, entry.fire)
+  // The RAMs are read every clock, and what they gave as tagRd was loaded is kept beside them for while
+  // it waits. As their read enable, the load came from tagRd's address through the tag compare, the
+  // miss and canGo: 0.02 ns short of clk3d into `newer`'s (d4249d1 seed 5).
+  val loaded = RegNext(entry.fire) init (False)
+  def kept[T <: Data](q: T): T = {
+    val k = Reg(cloneOf(q))
+    when(loaded) { k := q }
+    loaded ? q | k
+  }
+  val tagQ = tagRam.map(m => kept(m.readSync(entryIdx)))
+  val newerQ = kept(newer.readSync(entryIdx))
 
   // ---- compare, allocate, request -----------------------------------------------------------------
   val lastWrValid = RegInit(False)
@@ -64,25 +73,47 @@ case class TexCache(c: RasterConfig, setBits: Int = 10, fifoDepth: Int = 256, fi
   val ba = TexCache.line(f.addr) @@ TexCache.offset(f.addr)
   val idx = ba(setBits + 4 downto 5)
   val tag = B"1" ## ba(23 downto setBits + 5).asBits
-  // the RAMs were read as the fragment before was written: its write is taken from the registers
-  val hits = (0 until 2).map(w =>
-    ((lastWrValid && lastWrIdx === idx && lastWrWay === Bool(w == 1)) ? lastWrTag | tagQ(w)) === tag)
+  // the RAMs were read as the fragment before was written: its write is taken from the registers.
+  // Whether that write is this fragment's set and way (useLast), and its tag too (hitLast), is settled
+  // as the fragment is loaded, from the registers or from the allocation made on that clock: compared
+  // here, from the waiting fragment's address through both compares and the miss into a tag RAM's write
+  // enable it missed clk3d by 0.04 ns (5af08cc seed 5).
+  val useLast, hitLast = Vec.fill(2)(Reg(Bool()))
+  val hits = (0 until 2).map(w => hitLast(w) || (!useLast(w) && tagQ(w) === tag))
   val miss = !f.flat && !hits(0) && !hits(1)
+  // simulation only
+  assert(!(tagRd.valid && (0 until 2).map(w => hits(w) =/=
+    (((lastWrValid && lastWrIdx === idx && lastWrWay === Bool(w == 1)) ? lastWrTag | tagQ(w)) === tag)).orR),
+    "TexCache: a hit differs from the tags", FAILURE)
   val victim = !((lastUseIdx === idx) ? lastUseWay | newerQ)
   val way = miss ? victim | hits(1)
   val consume = Bool()
 
-  val canGo = frags.io.push.ready && (!miss || (missQ.io.push.ready && credits =/= 0))
+  // The fragment goes to its queue through a register: from the waiting fragment's address through the
+  // tag compare, the miss and the way into the queue's RAM it missed clk3d by 0.27 ns (5af08cc seed 4).
+  val judged = Stream(TexCache.Waiting(c, setBits))
+  val judgedQ = judged.m2sPipe()
+  frags.io.push << judgedQ
+  val canGo = judged.ready && (!miss || (missQ.io.push.ready && credits =/= 0))
   tagRd.ready := canGo
-  frags.io.push.valid := tagRd.valid && canGo
-  frags.io.push.payload.g := tagRd.payload
-  frags.io.push.payload.line := way.asUInt @@ idx
-  frags.io.push.payload.off := ba(4 downto 0)
-  frags.io.push.payload.miss := miss
+  judged.valid := tagRd.valid && canGo
+  judged.payload.g := tagRd.payload
+  judged.payload.line := way.asUInt @@ idx
+  judged.payload.off := ba(4 downto 0)
+  judged.payload.miss := miss
   missQ.io.push.valid := tagRd.valid && canGo && miss
   missQ.io.push.payload := ba(23 downto 5)
 
   val allocate = tagRd.fire && miss
+  val entryTag = B"1" ## TexCache.line(entry.f.addr)(18 downto setBits).asBits
+  when(entry.fire) {
+    for (w <- 0 until 2) {
+      val nowSet = idx === entryIdx
+      val oldSet = lastWrValid && lastWrIdx === entryIdx && lastWrWay === Bool(w == 1)
+      useLast(w) := allocate ? (nowSet && way === Bool(w == 1)) | oldSet
+      hitLast(w) := allocate ? (nowSet && way === Bool(w == 1) && tag === entryTag) | (oldSet && lastWrTag === entryTag)
+    }
+  }
   when(allocate) {
     lastWrValid := True
     lastWrIdx := idx
@@ -166,7 +197,7 @@ case class TexCache(c: RasterConfig, setBits: Int = 10, fifoDepth: Int = 256, fi
   out1.ready := io.o.ready && (second || !shown.payload.on1)
   when(io.o.fire) { firstGone := !second && shown.payload.on1 }
 
-  io.busy := clearing || tagRd.valid || frags.io.occupancy =/= 0 || rd.valid || texeled.valid || shown.valid ||
+  io.busy := clearing || tagRd.valid || judgedQ.valid || frags.io.occupancy =/= 0 || rd.valid || texeled.valid || shown.valid ||
     missQ.io.occupancy =/= 0 || fill.io.occupancy =/= 0
 }
 

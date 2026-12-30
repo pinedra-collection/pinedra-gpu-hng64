@@ -244,7 +244,9 @@ describes one.
 
 Fetch, decode with the register reads (two copies of a 512 x 48 register file, a third for
 indexed reads and EMIT's), execute (the ALU, branches, the multiplier's operands) and a fourth
-stage for the accumulator, the stores and every register write; forwarding from the last two;
+stage for the accumulator, the stores and every register write; forwarding from the last two
+(a register branch, a multiply and a store's variable shift take no operand from the third: they
+wait a clock for it);
 the microcode, tables and entry points loaded from `scripts/geo_ucode.py --export`. A vertex ROM
 streamer reads ahead through an hng64_ddram client port; EMIT reads the three vertex records out
 and offers the triangle in the rasteriser's input format.

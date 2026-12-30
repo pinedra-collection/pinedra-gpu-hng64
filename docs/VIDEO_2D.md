@@ -131,9 +131,10 @@ Five palette lookups happen at once, so the palette is three dual-port M10K copi
 `sim/mixer_tb` feeds it the model's own per-layer dumps, so it checks the mixer alone against the
 model's finished RGB frame.
 
-`rtl/video/hng64_video.sv` is the block: the four tilemap engines and the sprite engine writing
-five line buffers, then the mixer reading them, with a sequencer that runs them one after
-another. `sim/video_tb` gives it nothing but the capture - tile VRAM, both tile ROMs, the sprite
+`rtl/video/hng64_video.sv` is the block: two tilemap engines for the four layers, the sprite
+engine and the 3D's line writing their line buffers at the same time, then the mixer reading
+them. A tilemap engine draws layers 0 and 1 or 2 and 3, one after the other, and the other
+engine's second layer when it is done first. `sim/video_tb` gives it nothing but the capture - tile VRAM, both tile ROMs, the sprite
 list, the palette - and compares the whole frame, so nothing from the model sits in the middle.
 
 Two faults only this bench could find, both in the seams rather than in any engine:
@@ -191,8 +192,83 @@ The point of the rewrite is that they no longer scale with latency the way stall
 whole block stays pixel-exact with the ROM at 100 cycles, and the tilemap engine's own cost is
 512 cycles plus one latency rather than one latency per tile row.
 
-What is not yet in the figures: contention with the CPU's cache fills and with the HDMI rotator
-on the same DDR3 port, and whatever the real transport's latency turns out to be.
+### A read a piece
+
+The tilemap engine fetched a tile's row whole, one to four ROM words, with the tile's VRAM word, each time the walk
+entered another tile or another row. fatfurwa's stage title (`THE 1st STAGE`, the play run's frames 2040 and 2070) draws
+layer 3 on its side, in line mode with y stepping one to two source rows a pixel: 2,048 ROM reads and 512 VRAM reads in
+a line. On the board (`84e5f17`) every second line of that screen showed an older line's pixels (the ARM side's
+screenshots, `C:\hng64-build\build\shots\t7\shots\20261229_005203-screen.png`). `sim/core_tb` shows the same once
+DDR3 takes longer over a command than its model did: 3,909 clocks for the longest pass of f2070 as it was, 4,929 with one
+clock more a read command (`+gap=1`) and 6,945 with two, against the line's 3,840.
+
+The engine now reads by the piece, the pixels one 32-bit ROM word gives (four at 8bpp, eight at 4bpp), and reads the
+tile word once a tile. `sim/tilemap_tb`, the 77 layers of the 23 captures, pixels equal before and after:
+
+| | before | after |
+|---|---|---|
+| fatfurwa f2070 layer 3, worst line: clocks | 2,624 | 1,085 |
+| ... ROM reads | 2,048 | 512 |
+| ... VRAM reads, mean | 357 | 47 |
+| the worst layer of any capture, clocks | 2,624 | 1,085 |
+
+The 3D picture's line (`hng64_fb3d`) went from 128 reads of a word to 16 of eight. `sim/core_tb`, the longest pass of
+the 23 captures: 3,083 clocks in all of them (the mixer's own time) with no pass late, also at `+gap=2`. At `+gap=4`
+buriki f1014's picture is wrong (4,323 clocks, 26 passes not run) and f5250 has 10 passes late with none left out; with
+a word a read for the 3D's line, f5250's and sams64_2 f3900's pictures were wrong too
+(`C:\hng64-build\core\gap_after.txt`). What DDR3 takes over a command on the board is not measured; the
+counts at 0x8008 [63:32] say when a pass was late or left out (`INTEGRATION.md`).
+
+### Tile words from a cache
+
+roadedge's attract mode, in the canyon after `SNK PRESENTS` (frame 2200), leaves layer 2 enabled with a step of 127.8
+pixels a pixel along one tile row: 520 tile words a line, each in another SDRAM granule than the one before, all of one
+pen. SDRAM gives 210 granules a line and `hng64_sdram` kept four, so a pass took three lines: 11,607 clocks in
+`sim/video_tb`; in `sim/core_tb` 2,547 passes not run and 186,881 pixels wrong. On the board (`919ece3`) the count at
+0x8008 rose by 114,376 passes not run in that scene (the ARM side's run, pictures
+`C:\hng64-build\build\shots\t16\shots\20261229_094347-screen.png` on).
+
+`hng64_sdram` then answered from a cache of 4,096 words, one way (`3440bae`). The capture's longest pass in `sim/core_tb`
+was 3,763 clocks with none late, and 3,966 with two clocks more a DDR3 command (`+gap=2`); on the board the scene still
+left out 10,128 passes in about 390 vblanks (the ARM side's run of seed 4). Two things were left:
+
+- **Frame 2200, tile ROM.** The layer asks for up to 1,658 ROM granules a line, and with slower DDR3 the pass is over a
+  line: 5,024 clocks and 874 passes not run at `+gap=4`. The engines' ROM reads now go through a cache of 1,024 granules
+  (`rtl/video/hng64_romcache.sv`): 458 DDR3 reads on that line.
+- **Frames 2046 to 2168, tile words.** Layer 2's scroll words are other data there (`00000001 00000003 80301a8c ...`,
+  the same in every one of those frames, MAME) and the layer steps eight tiles across and eight down a pixel: 512 tile
+  words a line in 135 granules, another 135 on the next line, the first again 16 lines on, 8,792 granules a frame. With
+  the cache as two ways of 2,048 granules on one index, frame 2060 fetched 145 granules a line (the median) at about 15
+  clocks each: 5,266 clocks the longest pass, 316 passes not run and 31,814 pixels wrong at `+gap=0`.
+
+`hng64_sdram`'s cache is now three ways of 2,048 granules, each with its own index (`docs/MEMORY.md`); frame 2060
+fetches 16 granules on the median line and 109 on the worst. And an engine that is done with its two layers takes the
+other's second (`hng64_video`): layer 3 waited behind layer 2 on its engine while the first engine was idle.
+`sim/core_tb`, the longest pass, passes late in the picture, passes not run; the picture is equal to the model in every
+row but the last:
+
+| DDR3 command | roadedge f2060 | roadedge f2200 |
+|---|---|---|
+| `+gap=0` | 3,289, 0, 0 | 3,083, 0, 0 |
+| `+gap=2` | 3,405, 0, 0 | 3,083, 0, 0 |
+| `+gap=4` | 3,380, 0, 2 | 3,083, 0, 0 |
+| `+gap=6` | 4,495, 1, 14 | 3,603, 0, 0 |
+| `+gap=8` | 5,664, 448, 635 | 4,586, 29, 3 |
+
+The passes not run at `+gap=4` and `+gap=6` are while the bench loads VRAM, before the picture. At `+gap=6` the other
+captures tried: buriki f1014 4,432 clocks, 12 late, 2 not run; buriki f5250 4,140, 2, 0; fatfurwa f2070 4,112, 62, 0;
+sams64 f2500, bbust2 f5790 and xrally f5421 3,083, none late (`C:\hng64-build\core\canyon_3way.txt`). What is left at
+that point is DDR3: frame 2060 asks for 385 tile ROM granules on the median line with the cache.
+
+`scripts/video_regress.sh`: 302 passed, 0 failed; the 25 captures' longest pass is 3,083 clocks, frame 2060's 3,289
+(`C:\hng64-build\core\regress33.txt`).
+
+buriki's attract mode has a layer walking up to 188 tiles a line (frames 620 to 651, layer 2 zooming out, 512 ROM reads
+a line; found by sampling the scroll words every frame in MAME). `sim/video_tb` on frame 649 has no pass over 3,082
+clocks, so the bench does not show what the board counted in buriki with `919ece3` (447 passes begun late, 59 not
+run); with `3440bae` the board counted 3 begun late and none not run (the ARM side's run).
+
+What is not yet in the figures: whatever the real transport's latency turns out to be.
 
 ## How it looked before (Phase 1)
 

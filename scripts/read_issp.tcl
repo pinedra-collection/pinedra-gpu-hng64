@@ -99,16 +99,16 @@ set fields_V {
 }
 # HyperNG64.sv, instance Q: hng64_video dbg_tq (the tilemap engines and their reply tags)
 set fields_Q {
-    {e_ph               0   1 dec}
+    {e_second           0   1 dec}
     {e_pend             2   3 dec}
     {e_wait             4   5 dec}
     {e_busy             6   7 dec}
     {e_run              8   9 dec}
     {e_rrd             10  11 dec}
     {e_vrd             12  13 dec}
-    {rq_n              14  15 dec}
-    {rq_r              16  24 dec}
-    {rq_w              25  33 dec}
+    {rc_to_ddr3        14  15 dec}
+    {rc_replies        16  24 dec}
+    {rc_requests       25  33 dec}
     {vq_r              34  41 dec}
     {vq_w              42  49 dec}
     {e0_scroll_got     50  53 dec}
@@ -117,8 +117,7 @@ set fields_Q {
     {e0_qw_w           65  71 dec}
     {e0_qh_r           72  78 dec}
     {e0_qh_w           79  85 dec}
-    {e0_qb_r           86  90 dec}
-    {e0_qb_w           91  95 dec}
+    {e0_qt_r           86  90 dec}
     {e0_qt_w           96 100 dec}
     {e0_qa_r          101 105 dec}
     {e0_qa_w          106 110 dec}
@@ -132,8 +131,7 @@ set fields_Q {
     {e1_qw_w          133 139 dec}
     {e1_qh_r          140 146 dec}
     {e1_qh_w          147 153 dec}
-    {e1_qb_r          154 158 dec}
-    {e1_qb_w          159 163 dec}
+    {e1_qt_r          154 158 dec}
     {e1_qt_w          164 168 dec}
     {e1_qa_r          169 173 dec}
     {e1_qa_w          174 178 dec}

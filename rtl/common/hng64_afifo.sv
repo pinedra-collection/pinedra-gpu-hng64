@@ -7,7 +7,8 @@
 // ahead, and a FIFO drained every clock reads one word every clock.
 //
 // w_count is the write side's view of how many words are in the store (late by the synchroniser,
-// so never low). A word leaves the store when it is fetched to the read side's head queue, before
+// so never low). w_ready is a register, made from the count this clock's push leaves: room made by
+// the read side shows a clock later than in w_count. A word leaves the store when it is fetched to the read side's head queue, before
 // r_ready takes it, so zero does not mean everything written has been taken.
 
 module hng64_afifo #(
@@ -45,18 +46,27 @@ module hng64_afifo #(
     wire  [AW:0] rb_w = gray2bin(rg_w2);
     wire         push = w_valid && w_ready;
 
+    // full, registered: from rg_w2 through the count and the compare, w_ready reached whatever asks
+    // to write (the 3D bridge's clients: -1.29 ns on clk3d into the texture block copy, d1719a3 seed 2)
+    logic        w_full = 1'b0;
+    wire  [AW:0] wb_n = push ? wb + 1'b1 : wb;
+
     assign w_count = wb - rb_w;
-    assign w_ready = w_count != (AW+1)'(1 << AW);
+    assign w_ready = !w_full;
 
     always_ff @(posedge wclk) begin
         rg_w1 <= rg;
         rg_w2 <= rg_w1;
         if (wrst) begin
-            wb <= '0;
-            wg <= '0;
-        end else if (push) begin
-            wb <= wb + 1'b1;
-            wg <= bin2gray(wb + 1'b1);
+            wb     <= '0;
+            wg     <= '0;
+            w_full <= 1'b0;
+        end else begin
+            w_full <= (AW+1)'(wb_n - rb_w) == (AW+1)'(1 << AW);
+            if (push) begin
+                wb <= wb + 1'b1;
+                wg <= bin2gray(wb + 1'b1);
+            end
         end
     end
 

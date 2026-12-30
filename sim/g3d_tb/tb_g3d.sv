@@ -108,6 +108,7 @@ module tb_g3d #(
         .DDRAM_DOUT(DDRAM_DOUT), .DDRAM_DOUT_READY(DDRAM_DOUT_READY), .DDRAM_RD(DDRAM_RD),
         .DDRAM_DIN(DDRAM_DIN), .DDRAM_BE(DDRAM_BE), .DDRAM_WE(DDRAM_WE),
         .w_addr({4'b0011, w_addr[27:3]}), .w_din(w_data), .w_be(w_be), .w_valid(w_valid),
+        .b_req(1'b0), .b_addr(29'd0), .b_din(64'd0), .b_valid(1'b0), .b_last(1'b0), .b_take(),
         .w_urgent(w_urgent), .w_free(1'b0), .w_ready(w_ready),
         .c_addr(c_addr), .c_rd(c_rd), .c_ready(c_ready), .c_data(d_data), .c_valid(c_valid));
 

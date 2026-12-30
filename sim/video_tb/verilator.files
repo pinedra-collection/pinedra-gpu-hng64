@@ -5,6 +5,8 @@ rtl/video/hng64_sprite.sv
 rtl/video/hng64_mixer.sv
 rtl/video/hng64_fb3d.sv
 rtl/common/hng64_bram.sv
+rtl/pinedra/sync_fifo.sv
+rtl/video/hng64_romcache.sv
 rtl/video/hng64_video.sv
 rtl/memory/hng64_ddram.sv
 rtl/memory/sdram/sdram.sv

@@ -1,0 +1,3 @@
+rtl/pinedra/own/yc_enc.sv
+rtl/pinedra/own/vid_meter.sv
+sim/yc_tb/tb_yc.sv

@@ -110,6 +110,7 @@ int main(int argc, char **argv) {
     const long VRAM_LAT = atol(arg("vramlat", "4").c_str());
     const int  DDR_BUSY = atoi(arg("ddrbusy", "20").c_str());   // % of cycles the port refuses
     std::deque<std::pair<long, uint64_t>> ddr_q;
+    long ddr_n = 0;                         // DDR3 reads taken
     long cyc = 0;
     uint32_t lfsr = 0xACE1u;
     int pal_q[5] = {0, 0, 0, 0, 0};
@@ -151,6 +152,7 @@ int main(int argc, char **argv) {
             else if (byte >= 0x1000000) d = be64(srom, size_t(byte - 0x1000000));
             else                        d = 0;
             ddr_q.emplace_back(cyc + ROM_LAT, d);
+            ddr_n++;
         }
         dut->DDRAM_DOUT_READY = 0;
         if (!ddr_q.empty() && ddr_q.front().first <= cyc) {
@@ -205,7 +207,8 @@ int main(int argc, char **argv) {
     long guard = 0;
     while (dut->busy && ++guard < 5000000) tick();
 
-    long bad = 0, checked = 0, total = 0, worst = 0;
+    long bad = 0, checked = 0, total = 0, worst = 0, over = 0;
+    long ddr_worst = 0, ddr_total = 0;      // DDR3 reads in a line, after the first two with the cache empty
     int first_bad_line = -1, first_bad_x = -1;
     std::vector<uint32_t> got(WIDTH);
     FILE *dump = fopen((cap + "/rtl_video_rgb.bin").c_str(), "wb");
@@ -227,6 +230,7 @@ int main(int argc, char **argv) {
         tick();
         dut->line_start = 0;
         guard = 0;
+        const long ddr_0 = ddr_n;
         for (int e = 0; e < 5; e++) std::fill(eng[e].begin(), eng[e].end(), 0);
         do {
             tick();
@@ -245,6 +249,9 @@ int main(int argc, char **argv) {
         if (guard >= 2000000) { printf("LINE %d never finished%c", y, 10); return 1; }
         total += guard;
         if (guard > worst) worst = guard;
+        ddr_total += ddr_n - ddr_0;
+        if (y >= 2 && ddr_n - ddr_0 > ddr_worst) ddr_worst = ddr_n - ddr_0;
+        if (guard > 3840) { over++; if (over <= 8) printf("line %d: %d cycles%c", y, guard, 10); }
         if (y == 0) continue;               // nothing came out yet
 
         for (int x = 0; x < WIDTH; x++) {
@@ -262,7 +269,8 @@ int main(int argc, char **argv) {
         }
     }
 
-    printf("cycles a line: %ld worst, %ld mean%c", worst, total / (HEIGHT + 1), 10);
+    printf("cycles a line: %ld worst, %ld mean; %ld lines over the 3840 of a line; DDR3 reads a line: %ld worst, %ld mean%c",
+           worst, total / (HEIGHT + 1), over, ddr_worst, ddr_total / (HEIGHT + 1), 10);
     printf("video: %ld of %ld pixels differ from the model", bad, checked);
     if (bad) {
         size_t o = (size_t(first_bad_line) * WIDTH + first_bad_x) * 3;

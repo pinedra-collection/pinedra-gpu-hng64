@@ -44,7 +44,7 @@ module hng64_host (
     input  logic  [8:0] ev_line,        // LINE
 
     output logic [63:0] st_frames,      // {uploads finished, 3D frames finished, ended, VBLANKs done}
-    output logic [31:0] st_late,        // {LINEs that came late, vblanks at which the 3D was late}
+    output logic [63:0] st_late,        // {passes not run, passes late, LINEs that came late, vblanks at which the 3D was late}
 
     // the set-up
     output logic [27:0] scr_base, scr_size, spr_base, spr_size,
@@ -86,6 +86,8 @@ module hng64_host (
     input  logic [15:0] vid_frame,          // vblanks since power-up
     input  logic  [8:0] vid_pass,           // the last pass started, of the frame after vid_frame
     input  logic        vid_pass_v,         // ... one has
+    input  logic [15:0] vid_nlate,          // passes that began late, and that were not run
+    input  logic [15:0] vid_nskip,
     input  logic        vb_snap,            // one clock: the sprite list may be copied
     output logic        vb_done,            // and the video may go on
     output logic        snapshot,           // hng64_vbus's copy
@@ -217,8 +219,11 @@ module hng64_host (
         snap_h <= snap_d[7] || snap_2x;
     end
     assign st_frames = {n_upd, n_fin, n_end, n_vb};
-    assign st_late   = {n_lateline, n_late3d};
+    logic [15:0] nlate_1x, nskip_1x;
+    assign st_late   = {nskip_1x, nlate_1x, n_lateline, n_late3d};
     always_ff @(posedge clk1x) begin
+        nlate_1x <= vid_nlate;
+        nskip_1x <= vid_nskip;
         take_1x <= take_h;
         snap_1x <= snap_h;
         fr_end  <= take_h && !take_1x && ev_clear;

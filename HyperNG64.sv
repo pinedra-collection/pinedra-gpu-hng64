@@ -1,137 +1,94 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// HyperNG64 for MiSTer, the video and 3D half (README.md): the framework glue
-// around rtl/hng64_core.sv. The board's CPUs, I/O and sound are a program on the ARM, whose
-// commands reach the core through the ring reader (rtl/host/arm_host.sv), which also passes the
-// pads, keys, mouse and OSD options on to it. Clocks: clk1x the ARM's writes and hps_io, clk2x SDRAM,
-// DDR3 and video, clk_vid (50 MHz) CLK_VIDEO, clk3d the 3D, which crosses through FIFOs.
+// HyperNG64 for MiSTer, the video and 3D half (README.md), in Pinedra's own framework
+// (rtl/pinedra/own/pinedra_top.sv, which has this module where the framework has its core): the
+// core's clocks, the ring reader (rtl/host/arm_host.sv), rtl/hng64_core.sv and the analog picture's
+// crossing. The board's CPUs, I/O and sound are a program on the ARM.
 //
-// This file is derived from MiSTer_Template's Template.sv, which is GPL-2.0-or-later; it is
-// distributed here under GPL-3.0-or-later.
+// CLOCKS. The core's own PLL, as before: clk3d the 3D, clk1x the ARM's writes and the ring reader,
+// clk2x SDRAM, DDR3 and video, clk_vid (50 MHz) the analog picture. The framework's clock `clk`
+// (100 MHz, its own PLL) has nothing to do with them: the keys, pads, mouse and options come from it
+// and the menu's requests go to it through rtl/common/hng64_xdom.sv.
+//
+// MEMORY. The core has the HPS's memory port 1, on clk2x (clk_mem); the framework's guard stands
+// between (mem_guard.sv) and holds mem_rst while the port may not be used, which is this module's
+// power-up reset beside the PLL's lock. The OSD's Reset is arm_host's `restart`, as before.
+//
+// HDMI shows a framebuffer in DDR3, which hng64_fbout writes (docs/HOST_PORT.md, "The picture for
+// HDMI"). Until a frame is there, and whenever the board is in reset, it is the loading picture the
+// ARM side puts at 0x30000000 (640 x 480). rtl/host/hng64_fbsel.sv says which buffer.
+//
+// The analog picture leaves on clk_vid with a pixel wherever vid_ce is 1 (one clock in two at
+// 31 kHz, in four at 15 kHz); the framework's overlay, colour encoder and pins follow on that clock.
 
-module emu
+module hng64_top
 (
-	`include "sys/emu_ports.vh"
+	input  wire         clk_50,
+
+	// ---- the framework's side, on its clock ----
+	input  wire         clk,
+	input  wire  [10:0] key,              // [10] toggles per event
+	input  wire  [24:0] mouse,            // [24] toggles per packet
+	input  wire  [15:0] mouse_ext,
+	input  wire  [31:0] pad,
+	input  wire  [15:0] stick_l, stick_r,
+	input  wire  [36:0] pad_ev,           // [36] toggles per event
+	input  wire [127:0] opt,
+	input  wire         direct_video,
+	input  wire         force_31k,        // MiSTer.ini's forced scan doubler
+	output reg   [15:0] osd_hide,
+	output reg          opt_set,          // a clock's pulse, with opt_new
+	output reg   [63:0] opt_new,
+	output wire         str_we,           // a character of a program's OSD lines
+	output wire   [9:0] str_wa,
+	output wire   [7:0] str_wd,
+
+	input  wire         hdmi_vbl,         // any clock
+	output wire  [31:0] fb_base,
+	output wire  [11:0] fb_w, fb_h,
+	output wire  [13:0] fb_stride,
+	output wire         pic_fill,         // no ratio for the picture: it fills the screen
+	output wire         hdmi_wait,        // hold HDMI's front porch: no new frame yet
+
+	// ---- memory port 1, on clk_mem ----
+	output wire         clk_mem,
+	output wire         mem_por,          // the core's PLL is not locked
+	input  wire         mem_rst,          // the guard holds the port's user in reset
+	input  wire         DDRAM_BUSY,
+	output wire   [7:0] DDRAM_BURSTCNT,
+	output wire  [28:0] DDRAM_ADDR,
+	input  wire  [63:0] DDRAM_DOUT,
+	input  wire         DDRAM_DOUT_READY,
+	output wire         DDRAM_RD,
+	output wire  [63:0] DDRAM_DIN,
+	output wire   [7:0] DDRAM_BE,
+	output wire         DDRAM_WE,
+
+	// ---- the analog picture, on clk_vid; positive syncs ----
+	output wire         clk_vid,
+	output wire         vid_ce,
+	output wire   [7:0] vid_r, vid_g, vid_b,
+	output wire         vid_hs, vid_vs, vid_de,
+	output wire         vid_f1,           // the field of the lower lines
+	output reg          vid_15k,
+	output reg          vid_retimed,      // a clock's pulse: the lines' or fields' length has changed
+
+	output wire  [12:0] SDRAM_A,
+	inout  wire  [15:0] SDRAM_DQ,
+	output wire         SDRAM_DQML, SDRAM_DQMH,
+	output wire   [1:0] SDRAM_BA,
+	output wire         SDRAM_nCS, SDRAM_nWE, SDRAM_nRAS, SDRAM_nCAS, SDRAM_CLK, SDRAM_CKE,
+
+	output wire         led               // a line's pass started late
 );
 
-///////// Default values for ports not used in this core /////////
-
-assign ADC_BUS  = 'Z;
-assign USER_OUT = '1;
-assign {UART_RTS, UART_TXD, UART_DTR} = 0;
-assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
-
-assign VGA_SL = 0;
-assign VGA_F1 = 0;
-assign VGA_SCALER  = 0;
-assign VGA_DISABLE = 0;
-assign HDMI_FREEZE = 0;
-assign HDMI_BLACKOUT = 0;
-assign HDMI_BOB_DEINT = 0;
-
-assign AUDIO_S = 1;
-assign AUDIO_L = 0;
-assign AUDIO_R = 0;
-assign AUDIO_MIX = 0;
-
-assign LED_DISK = 0;
-assign LED_POWER = 0;
-assign BUTTONS = 0;
-
-//////////////////////////////////////////////////////////////////
-
-wire [1:0] ar = status[122:121];
-
-`include "build_id.v"
-
-// The Debug page (H2; menu mask bits 0 and 1 are Pinedra's daemon's) is in the menu of the stp revision only, which defines DEBUG_ISSP; its bits
+// The Debug page (H2) is in the menu of the stp revision only, which defines DEBUG_ISSP; its bits
 // still work from a .CFG in the release. Every switch is worded so that 0 is normal.
 `ifdef DEBUG_ISSP
 localparam DEBUG_MENU_HIDE = 1'b0;
 `else
 localparam DEBUG_MENU_HIDE = 1'b1;
 `endif
-
-localparam CONF_STR = {
-	"HyperNG64;;",
-	"-;",
-	// H5: the HDMI scaler's options, hidden under direct video where they do nothing
-	"H5O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
-	"O[65],Flip Screen,Off,On;",
-	"H5O[68:66],Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer,HV-Integer;",
-	"H5O[70:69],Crop,Off,432 lines,360 lines;",
-	"H5O[75:71],Crop offset,0,+1,+2,+3,+4,+5,+6,+7,+8,+9,+10,+11,+12,+13,+14,+15,-16,-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1;",
-	"-;",
-	// H3: CRT Adjust's settings, shown when it is on
-	"O[94],CRT Adjust,Off,On;",
-	"H3O[99:95],CRT H-Size,0,+1,+2,+3,+4,+5,+6,+7,+8,+9,+10,+11,+12,+13,+14,+15,-16,-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1;",
-	"H3O[106:100],CRT H-Position,0,+1,+2,+3,+4,+5,+6,+7,+8,+9,+10,+11,+12,+13,+14,+15,+16,+17,+18,+19,+20,+21,+22,+23,+24,+25,+26,+27,+28,+29,+30,+31,+32,+33,+34,+35,+36,+37,+38,+39,+40,+41,+42,+43,+44,+45,+46,+47,+48,-48,-47,-46,-45,-44,-43,-42,-41,-40,-39,-38,-37,-36,-35,-34,-33,-32,-31,-30,-29,-28,-27,-26,-25,-24,-23,-22,-21,-20,-19,-18,-17,-16,-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1;",
-	"H3O[112:107],CRT V-Shift,0,+1,+2,+3,+4,+5,+6,+7,+8,+9,+10,+11,+12,+13,+14,+15,+16,+17,+18,+19,+20,+21,+22,+23,+24,+25,+26,+27,+28,+29,+30,+31,-32,-31,-30,-29,-28,-27,-26,-25,-24,-23,-22,-21,-20,-19,-18,-17,-16,-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1;",
-	"-;",
-	"H2P1,Debug;",
-	"H2P1-;",
-	"H2P1O[81],Tilemap 0,On,Off;",
-	"H2P1O[82],Tilemap 1,On,Off;",
-	"H2P1O[83],Tilemap 2,On,Off;",
-	"H2P1O[84],Tilemap 3,On,Off;",
-	"H2P1O[85],Sprites,On,Off;",
-	"H2P1O[86],3D,On,Off;",
-	"-;",
-	// the ARM's: it reads the bit at 0x2010 when a game starts and after a reset
-	"O[1],CPU,100 MHz,50 MHz;",
-	// the game's test switch: the ARM presses it when 0x2018 bit 62 flips
-	"R[62],Service Mode;",
-	// Pinedra's daemon shows it (0x60, bits 0 and 1) and watches it (0x2018 bit 63)
-	"h0H1R[63],Quit to Pinedra Collection;",
-	"T[0],Reset;",
-	"R[0],Reset and close OSD;",
-	// Pinedra's order, which its per-title button names (an .mra the ARM side writes, INTEGRATION.md) are given in:
-	// joystick bits 4 A, 5 B, 6 X, 7 Y, 8 L, 9 R, 10 Select, 11 Start, 12 L2, 13 R2, 14 L3, 15 R3. J, not
-	// J1, which has Main turn the keyboard into a joystick: the keys go to the ARM as key events
-	"J,A,B,X,Y,L,R,Select,Start,L2,R2,L3,R3;",
-	"jn,A,B,X,Y,L,R,Select,Start,L2,R2,L3,R3;",
-	"v,0;",
-	"V,v",`BUILD_DATE
-};
-
-wire   [1:0] buttons;
-wire [127:0] status;
-wire         direct_video;
-
-// the pads, keys, mouse and options go to the ARM (arm_host), which hides and holds OSD lines
-wire [31:0] joystick_0, joystick_1, joystick_2;
-wire [15:0] joystick_l_analog_0, joystick_r_analog_0, joystick_l_analog_1, joystick_l_analog_2;
-wire [10:0] ps2_key;
-wire [24:0] ps2_mouse;
-wire [15:0] ps2_mouse_ext;
-wire [15:0] osd_hide, opt_new;
-wire        opt_set;
-
-hps_io #(.CONF_STR(CONF_STR)) hps_io
-(
-	.clk_sys(clk1x),
-	.HPS_BUS(HPS_BUS),
-	.EXT_BUS(),
-	.gamma_bus(),
-
-	.buttons(buttons),
-	.status(status),
-	.status_in({status[127:16], opt_new}),
-	.status_set(opt_set),
-	.status_menumask(osd_hide | {10'd0, direct_video, 1'b0, ~status[94], DEBUG_MENU_HIDE, 2'b00}),
-	.direct_video(direct_video),
-
-	.joystick_0(joystick_0),
-	.joystick_1(joystick_1),
-	.joystick_2(joystick_2),
-	.joystick_l_analog_0(joystick_l_analog_0),
-	.joystick_l_analog_1(joystick_l_analog_1),
-	.joystick_l_analog_2(joystick_l_analog_2),
-	.joystick_r_analog_0(joystick_r_analog_0),
-	.ps2_key(ps2_key),
-	.ps2_mouse(ps2_mouse),
-	.ps2_mouse_ext(ps2_mouse_ext)
-);
 
 ///////////////////////   CLOCKS   ///////////////////////////////
 
@@ -140,11 +97,11 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 // sershiftload high: bits 29, 1 and 28), which keeps the counters, and their names in the SDC.
 localparam [63:0] PLL_IDLE = 64'h0000_0000_3000_0002;
 
-wire clk3d, clk1x, clk2x, clk_sdram, clk_vid, pll_locked;
+wire clk3d, clk1x, clk2x, clk_sdram, pll_locked;
 pll pll
 (
-	.refclk(CLK_50M),
-	.rst(0),
+	.refclk(clk_50),
+	.rst(1'b0),
 	.outclk_0(clk3d),
 	.outclk_1(clk1x),
 	.outclk_2(clk2x),
@@ -183,7 +140,78 @@ sdramclk_ddr
 	.sset(1'b0)
 );
 
-assign DDRAM_CLK = clk2x;
+assign clk_mem = clk2x;
+assign mem_por = ~pll_locked;
+
+// the power-up reset: the PLL not locked, or the memory port not to be used. The guard holds its
+// reset 16 clocks longer than the port is closed; this is there after one clock, and after one of
+// clk1x more for the ring reader.
+reg  por = 1'b1, por1 = 1'b1;
+always @(posedge clk2x or negedge pll_locked)
+	if (!pll_locked) por <= 1'b1;
+	else             por <= mem_rst;
+always @(posedge clk1x or negedge pll_locked)
+	if (!pll_locked) por1 <= 1'b1;
+	else             por1 <= por;
+// Only the first of these resets finds the ARM's OSD words (0x60, 0x68) an earlier core's: after the
+// reset button or main's reset they are the running program's.
+reg  loaded = 1'b0;
+always @(posedge clk1x or negedge pll_locked)
+	if (!pll_locked) loaded <= 1'b0;
+	else if (!por1)  loaded <= 1'b1;
+
+///////////////////////   FROM THE FRAMEWORK   ////////////////////
+
+// the options, keys, mouse and pads, into clk1x (the event bundles change only with their toggles)
+wire [127:0] status;
+wire         sc31;
+wire  [10:0] ps2_key;
+wire  [24:0] ps2_mouse;
+wire  [15:0] ps2_mouse_ext, joy_l, joy_r;
+wire  [31:0] joy;
+wire  [36:0] pad_ev_q;
+hng64_xbus #(.W(129)) u_x_opt   (.s_clk(clk), .s_d({force_31k, opt}), .d_clk(clk1x), .d_hold(1'b0), .d_q({sc31, status}), .d_new());
+hng64_xbus #(.W(11))  u_x_key   (.s_clk(clk), .s_d(key), .d_clk(clk1x), .d_hold(1'b0), .d_q(ps2_key), .d_new());
+hng64_xbus #(.W(41))  u_x_mouse (.s_clk(clk), .s_d({mouse_ext, mouse}), .d_clk(clk1x), .d_hold(1'b0),
+                                 .d_q({ps2_mouse_ext, ps2_mouse}), .d_new());
+hng64_xbus #(.W(64))  u_x_pad   (.s_clk(clk), .s_d({stick_r, stick_l, pad}), .d_clk(clk1x), .d_hold(1'b0),
+                                 .d_q({joy_r, joy_l, joy}), .d_new());
+hng64_xbus #(.W(37))  u_x_padev (.s_clk(clk), .s_d(pad_ev), .d_clk(clk1x), .d_hold(1'b0), .d_q(pad_ev_q), .d_new());
+
+// the menu's lines hidden: the ARM's (bits 0 and 1 are Pinedra's daemon's), and the core's own:
+// 2 the Debug page, 5 what HDMI alone has
+wire [15:0] a_hide, x_hide;
+hng64_xbus #(.W(16)) u_x_hide (.s_clk(clk1x), .s_d(a_hide), .d_clk(clk), .d_hold(1'b0), .d_q(x_hide), .d_new());
+always @(posedge clk) osd_hide <= x_hide | {10'd0, direct_video, 2'b00, DEBUG_MENU_HIDE, 2'b00};
+
+// the ARM's request for the options' low 16 bits (0x68): the rest of the word as it stands
+wire        a_oset, x_onew;
+wire [15:0] a_onew, x_oval;
+reg         os_t = 1'b0;
+reg  [15:0] os_d = 16'd0;
+always @(posedge clk1x) if (a_oset) begin os_t <= ~os_t; os_d <= a_onew; end
+wire        x_ot;
+hng64_xbus #(.W(17)) u_x_oset (.s_clk(clk1x), .s_d({os_t, os_d}), .d_clk(clk), .d_hold(1'b0), .d_q({x_ot, x_oval}), .d_new(x_onew));
+always @(posedge clk) begin
+	opt_set <= x_onew;
+	opt_new <= {opt[63:16], x_oval};
+end
+
+// a program's OSD lines
+wire        a_swe;
+wire  [9:0] a_swa;
+wire  [7:0] a_swd;
+hng64_xstream #(.W(18)) u_x_str (.s_clk(clk1x), .s_we(a_swe), .s_d({a_swa, a_swd}), .d_clk(clk), .d_we(str_we), .d_q({str_wa, str_wd}));
+
+// the analog picture, as Pinedra's Video page has it: 31 kHz or 15, Auto being 15 unless MiSTer.ini forces the
+// scan doubler; at 15 kHz interlaced (Auto too) or progressive
+reg         ilace = 1'b1, prog = 1'b0;
+always @(posedge clk1x) begin
+	ilace <= ~(status[2:1] == 2'd1 || (status[2:1] != 2'd2 && sc31));
+	prog  <= status[4:3] == 2'd2;
+end
+wire  [4:0] pos_h, pos_v;
+wire  [1:0] pos_mix;
 
 ///////////////////////   THE ARM'S COMMANDS   ////////////////////
 
@@ -195,21 +223,38 @@ wire [15:0] ev_frame;
 wire  [8:0] ev_line;
 
 // The ring reader holds the board in reset from power-up, across a new session and across the
-// framework's reset, until the arbiter has no read outstanding.
+// OSD's reset, until the arbiter has no read outstanding.
 wire        brd_rst, m_read, m_write, m_waitn, m_rvalid;
 wire [31:0] m_addr, m_wdata, m_wdata_hi, m_rdata, m_rdata_hi;
 wire [10:0] m_burst;
 wire  [3:0] m_be, m_be_hi;
 wire [63:0] st_frames;
-wire [31:0] st_late;
+wire [63:0] st_late;
 wire [15:0] vid_frame;
 wire  [7:0] dbg_ddr_inflight;
 reg         ddr_idle;
 always @(posedge clk1x) ddr_idle <= dbg_ddr_inflight == 8'd0;
+// for 0x40: clocks of clk2x a request waited for the memory port, and the lines of HDMI's picture not written
+reg         dd_wait = 1'b0;
+reg  [31:0] dd_n = 32'd0;
+wire [15:0] fb_drop;
+reg  [47:0] st_mem = 48'd0;
+always @(posedge clk2x) begin
+	dd_wait <= (DDRAM_RD || DDRAM_WE) && DDRAM_BUSY;
+	if (por)          dd_n <= 32'd0;
+	else if (dd_wait) dd_n <= dd_n + 32'd1;
+end
+always @(posedge clk1x) st_mem <= {fb_drop, dd_n};
+// the buffer HDMI took last
+wire  [1:0] fb_pub, fb_scan;
+wire        fb_live;
+reg  [31:0] disp_base = 32'h3000_0000;
+always @(posedge clk1x) disp_base <= fb_live ? {8'h3F, 4'h4 + {2'b00, fb_scan}, 20'd0} : 32'h3000_0000;
+wire [23:0] a_wait;
 
 arm_host u_arm
 (
-	.clk(clk1x), .rst(~pll_locked), .restart(RESET | status[0] | buttons[1]),
+	.clk(clk1x), .rst(por1), .restart(status[0]), .warm(loaded),
 	.brd_rst(brd_rst), .brd_idle(ddr_idle),
 	.m_read(m_read), .m_write(m_write), .m_addr(m_addr), .m_burst(m_burst), .m_be(m_be),
 	.m_be_hi(m_be_hi), .m_wdata(m_wdata), .m_wdata_hi(m_wdata_hi), .m_waitn(m_waitn),
@@ -219,15 +264,17 @@ arm_host u_arm
 	.ev_valid(ev_valid), .ev_ready(ev_ready), .ev_vblank(ev_vblank), .ev_clear(ev_clear),
 	.ev_frame(ev_frame), .ev_line(ev_line),
 	.st_frames(st_frames), .st_late(st_late), .vid_frame(vid_frame),
+	.st_mem({16'd0, st_mem}), .disp_base(disp_base),
+	.pos_h(pos_h), .pos_v(pos_v), .pos_mix(pos_mix), .wait_max(a_wait),
 	.ps2_key(ps2_key), .ps2_mouse(ps2_mouse), .ps2_mouse_ext(ps2_mouse_ext),
-	.joy0(joystick_0), .joy1(joystick_1), .joy2(joystick_2),
-	.joy0_l(joystick_l_analog_0), .joy0_r(joystick_r_analog_0), .joy1_l(joystick_l_analog_1), .joy2_l(joystick_l_analog_2),
-	.status(status[63:0]), .osd_hide(osd_hide), .opt_set(opt_set), .opt_new(opt_new)
+	.joy0(joy), .joy0_l(joy_l), .joy0_r(joy_r), .pad_ev(pad_ev_q),
+	.status(status[63:0]), .osd_hide(a_hide), .opt_set(a_oset), .opt_new(a_onew),
+	.str_we(a_swe), .str_wa(a_swa), .str_wd(a_swd)
 );
 
 ///////////////////////   BOARD   /////////////////////////////////
 
-wire       ce_pix, hsync, vsync, hblank, vblank;
+wire       ce_pix, hsync, vsync, hblank, vblank, core_f1, core_15k, core_rt;
 wire [7:0] r, g, b;
 wire        board_reset, dbg_late;
 wire [11:0] dbg_3d;
@@ -240,7 +287,7 @@ wire [154:0] dbg_rc;
 
 hng64_core u_core
 (
-	.clk1x(clk1x), .clk2x(clk2x), .clk3d(clk3d), .por(~pll_locked), .reset(brd_rst),
+	.clk1x(clk1x), .clk2x(clk2x), .clk3d(clk3d), .por(por), .reset(brd_rst),
 
 	.hw_valid(hw_valid), .hw_ready(hw_ready), .hw_sel(hw_sel), .hw_addr(hw_addr), .hw_be(hw_be),
 	.hw_wdata(hw_wdata),
@@ -250,7 +297,9 @@ hng64_core u_core
 	.m_read(m_read), .m_write(m_write), .m_addr(m_addr), .m_burst(m_burst), .m_be(m_be),
 	.m_be_hi(m_be_hi), .m_wdata(m_wdata), .m_wdata_hi(m_wdata_hi), .m_waitn(m_waitn),
 	.m_rvalid(m_rvalid), .m_rdata(m_rdata), .m_rdata_hi(m_rdata_hi),
+	.fb_pub(fb_pub), .fb_pub_t(), .fb_live(fb_live), .fb_scan(fb_scan), .fb_drop(fb_drop),
 	.flip(status[65]),
+	.ilace(ilace), .prog(prog), .pos_h(pos_h), .pos_v(pos_v), .mix(pos_mix),
 
 	.SDRAM_A(SDRAM_A), .SDRAM_DQ(SDRAM_DQ), .SDRAM_DQML(SDRAM_DQML), .SDRAM_DQMH(SDRAM_DQMH),
 	.SDRAM_BA(SDRAM_BA), .SDRAM_nCS(SDRAM_nCS), .SDRAM_nWE(SDRAM_nWE),
@@ -260,12 +309,32 @@ hng64_core u_core
 	.DDRAM_DOUT(DDRAM_DOUT), .DDRAM_DOUT_READY(DDRAM_DOUT_READY), .DDRAM_RD(DDRAM_RD),
 	.DDRAM_DIN(DDRAM_DIN), .DDRAM_BE(DDRAM_BE), .DDRAM_WE(DDRAM_WE),
 
-	.ce_pix(ce_pix), .hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank),
+	.ce_pix(ce_pix), .hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank), .f1(core_f1),
+	.slow(core_15k), .retimed(core_rt),
 	.r(r), .g(g), .b(b),
 	.dbg_layer_off(status[86:81]), .dbg_late(dbg_late), .dbg_ddr_inflight(dbg_ddr_inflight),
 	.dbg_3d(dbg_3d), .dbg_3d_tri(dbg_3d_tri), .dbg_3d_up(dbg_3d_up),
 	.dbg_vid(dbg_vid), .dbg_spr(dbg_spr), .dbg_tq(dbg_tq), .dbg_sc(dbg_sc), .dbg_rc(dbg_rc)
 );
+
+///////////////////////   HDMI'S PICTURE   ////////////////////////
+
+// rtl/host/hng64_fbsel.sv: the buffer it shows, and its wait for the game's next frame
+wire       x_live;
+wire [1:0] x_pub;
+hng64_xbus #(.W(3)) u_x_fb (.s_clk(clk2x), .s_d({fb_live, fb_pub}), .d_clk(clk), .d_hold(1'b0), .d_q({x_live, x_pub}), .d_new());
+
+wire [23:0] x_wait;
+hng64_xbus #(.W(24)) u_x_wait (.s_clk(clk1x), .s_d(a_wait), .d_clk(clk), .d_hold(1'b0), .d_q(x_wait), .d_new());
+wire [1:0] scan;
+hng64_fbsel u_fbsel
+(
+	.clk(clk), .vbl(hdmi_vbl), .live(x_live), .pub(x_pub),
+	.crop(opt[70:69]), .crop_ofs(opt[75:71]), .fill(opt[7]), .wait_max(x_wait),
+	.fb_base(fb_base), .fb_w(fb_w), .fb_h(fb_h), .fb_stride(fb_stride), .pic_fill(pic_fill),
+	.scan(scan), .hdmi_wait(hdmi_wait)
+);
+hng64_xbus #(.W(2), .INIT(2'd2)) u_x_scan (.s_clk(clk), .s_d(scan), .d_clk(clk2x), .d_hold(1'b0), .d_q(fb_scan), .d_new());
 
 ///////////////////////   DEBUG PROBE   ///////////////////////////
 
@@ -280,7 +349,7 @@ hng64_core u_core
 //   [67:60]   DDR3 reads in flight             [68]      PLL locked
 //   [69]      the board in reset               [70]      a line's pass started late
 //   [71]      a write waits                    [87:72]   writes taken
-//   [151:88]  st_frames (hng64_host)           [183:152] st_late
+//   [151:88]  st_frames (hng64_host)           [183:152] st_late[31:0]
 wire [7:0] src_f;
 wire       dbg_clear = src_f[0];
 
@@ -301,7 +370,7 @@ end
 
 issp_probe #(.INSTANCE_ID("F"), .PROBE_W(184), .SOURCE_W(8)) u_issp_f (
 	.clk(clk1x),
-	.probe({st_late, st_frames, cnt_hw, hw_valid && !hw_ready, dbg_late, board_reset, pll_locked,
+	.probe({st_late[31:0], st_frames, cnt_hw, hw_valid && !hw_ready, dbg_late, board_reset, pll_locked,
 	        dbg_ddr_inflight, dbg_3d, cnt_tri, cnt_up, vid_frame}),
 	.source(src_f)
 );
@@ -531,15 +600,13 @@ issp_probe #(.INSTANCE_ID("R"), .PROBE_W(88), .SOURCE_W(20)) u_issp_r (
 
 `endif
 
+///////////////////////   THE ANALOG PICTURE   ////////////////////
 
-///////////////////////   VIDEO   /////////////////////////////////
-
-// 512 x 448 at 25 MHz, 32.55 kHz progressive: no scandoubler (docs/HACKS.md, sync positions).
-// The display leaves clk2x for CLK_VIDEO, 50 MHz (rtl/video/hng64_vidcdc.sv): sys's video logic
-// runs on CLK_VIDEO and does not close at 125. CRT Adjust (rtl/video/hng64_crt.sv) is in the path
-// when it is on; HDMI follows it.
-wire [7:0] vid_r, vid_g, vid_b;
-wire       vid_ce, vid_hs, vid_vs, vid_hb, vid_vb;
+// 15 kHz: 512 x 448 as two fields of 224 lines at 12.5 MHz, 16.28 kHz, or the same 224 every field. 31 kHz:
+// 448 lines at 25 MHz, 32.55 kHz progressive (docs/HACKS.md, sync positions).
+// The display leaves clk2x for clk_vid, 50 MHz (rtl/video/hng64_vidcdc.sv). HDMI's picture
+// does not pass here.
+wire       cdc_hb, cdc_vb;
 
 hng64_vidcdc u_vidcdc
 (
@@ -548,68 +615,22 @@ hng64_vidcdc u_vidcdc
 	.hs_in(hsync), .vs_in(vsync), .hb_in(hblank), .vb_in(vblank),
 	.clk_vid(clk_vid), .ce_out(vid_ce),
 	.r_out(vid_r), .g_out(vid_g), .b_out(vid_b),
-	.hs_out(vid_hs), .vs_out(vid_vs), .hb_out(vid_hb), .vb_out(vid_vb)
+	.hs_out(vid_hs), .vs_out(vid_vs), .hb_out(cdc_hb), .vb_out(cdc_vb)
 );
 
-wire [7:0] crt_r, crt_g, crt_b;
-wire       crt_hs, crt_vs, crt_hb, crt_vb, crt_on, crt_ce;
+assign vid_de = ~(cdc_hb | cdc_vb);
 
-hng64_crt u_crt
-(
-	.clk(clk_vid), .ce(vid_ce), .adjust(status[94]),
-	.hsize_idx(status[99:95]), .hpos_idx(status[106:100]), .vshift_idx(status[112:107]),
-	.r_in(vid_r), .g_in(vid_g), .b_in(vid_b),
-	.hs_in(vid_hs), .vs_in(vid_vs), .hb_in(vid_hb), .vb_in(vid_vb),
-	.active(crt_on), .ce_out(crt_ce),
-	.r_out(crt_r), .g_out(crt_g), .b_out(crt_b),
-	.hs_out(crt_hs), .vs_out(crt_vs), .hb_out(crt_hb), .vb_out(crt_vb)
-);
-
-assign CLK_VIDEO = clk_vid;
-assign CE_PIXEL  = crt_on ? crt_ce : vid_ce;
-assign VGA_HS    = crt_on ? crt_hs : vid_hs;
-assign VGA_VS    = crt_on ? crt_vs : vid_vs;
-assign VGA_R     = crt_on ? crt_r  : vid_r;
-assign VGA_G     = crt_on ? crt_g  : vid_g;
-assign VGA_B     = crt_on ? crt_b  : vid_b;
-wire   vga_de    = crt_on ? ~(crt_hb | crt_vb) : ~(vid_hb | vid_vb);
-
-// video_freak's OSD settings (clk1x) registered at CLK_VIDEO before its arithmetic: the closest
-// edge pair is 4 ns apart.
-reg [1:0] vf_ar = 2'd0, vf_crop = 2'd0;
-reg [4:0] vf_off = 5'd0;
-reg [2:0] vf_scale = 3'd0;
+// the field changes in the blanking, a line into VSync; the lines' rate with the picture's own, in vblank
+reg f1_q = 1'b0, f1_qq = 1'b0, k15_q = 1'b0;
+reg [2:0] rt_q = 3'd0;
 always @(posedge clk_vid) begin
-	vf_ar    <= ar;
-	vf_crop  <= status[70:69];
-	vf_off   <= status[75:71];
-	vf_scale <= status[68:66];
+	{f1_qq, f1_q}    <= {f1_q, core_f1};
+	{vid_15k, k15_q} <= {k15_q, core_15k};
+	rt_q             <= {rt_q[1:0], core_rt};
+	vid_retimed      <= rt_q[2] ^ rt_q[1];
 end
+assign vid_f1 = f1_qq;
 
-// Crop keeps 432 lines of 448 (5x on 2160) or 360 (3x on 1080, 2x on 720, 4x on 1440).
-wire [11:0] crop_size = (vf_crop == 2'd1) ? 12'd432 :
-                        (vf_crop == 2'd2) ? 12'd360 : 12'd0;
-
-// The picture is 4:3 whatever its pixel count: the board drove a 4:3 monitor.
-video_freak video_freak
-(
-	.CLK_VIDEO(CLK_VIDEO),
-	.CE_PIXEL(CE_PIXEL),
-	.VGA_VS(VGA_VS),
-	.HDMI_WIDTH(HDMI_WIDTH),
-	.HDMI_HEIGHT(HDMI_HEIGHT),
-	.VGA_DE(VGA_DE),
-	.VIDEO_ARX(VIDEO_ARX),
-	.VIDEO_ARY(VIDEO_ARY),
-
-	.VGA_DE_IN(vga_de),
-	.ARX((!vf_ar) ? 12'd4 : (vf_ar - 1'd1)),
-	.ARY((!vf_ar) ? 12'd3 : 12'd0),
-	.CROP_SIZE(crop_size),
-	.CROP_OFF(vf_off),
-	.SCALE(vf_scale)
-);
-
-assign LED_USER = dbg_late;
+assign led = dbg_late;
 
 endmodule

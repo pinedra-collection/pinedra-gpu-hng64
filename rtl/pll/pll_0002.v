@@ -18,7 +18,7 @@ module  pll_0002(
 	// SDRAM_CLK: clk2x at 180 degrees, the phase the Seta, Psikyo and Fuuki cores run their
 	// SDRAM at on hardware. No simulation checks it; the chip model has no clock phase.
 	output wire outclk_3,
-	// CLK_VIDEO, 50 MHz: sys's video and CRT Adjust; rising edges meet clk2x's every 40 ns, one
+	// CLK_VIDEO, 50 MHz: the analog picture; rising edges meet clk2x's every 40 ns, one
 	// pixel (rtl/video/hng64_vidcdc.sv).
 	output wire outclk_4,
 

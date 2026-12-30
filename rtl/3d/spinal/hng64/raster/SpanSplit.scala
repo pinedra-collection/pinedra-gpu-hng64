@@ -32,13 +32,16 @@ case class SpanSplit(c: RasterConfig) extends Component {
   // into the multiplier clk3d had 0.03 ns to spare (83ae5bf seed 4).
   val l = (io.i ~~ { s =>
     val o = SpanSplit.Lens(c)
-    // SpanPixels ends a span whose end is left of its start (column 512, 0 in 9 bits) at one pixel
-    val x1 = (s.x1 < s.x0) ? s.x0 | s.x1
+    // SpanPixels ends a span whose end is left of its start (column 512, 0 in 9 bits) at one pixel.
+    // One subtract, its borrow the compare: as a compare, a select and then the subtract, from the
+    // queue's x0 into `whole` it missed clk3d by 0.130 ns (d363cc6 seed 5).
+    val d = s.x1.resize(10 bits) - s.x0.resize(10 bits)
+    val x1 = d.msb ? s.x0 | s.x1
     o.s := s
     o.s.x1.allowOverride
     o.s.x1 := x1
     o.first := U(16, 5 bits) - s.x0(3 downto 0)
-    o.whole := x1 - s.x0
+    o.whole := d.msb ? U(0, 9 bits) | d(8 downto 0)
     o
   }).m2sPipe()
   val a = (l ~~ { r =>

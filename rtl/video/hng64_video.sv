@@ -4,10 +4,10 @@
 // (hng64_fb3d), their line buffers and the mixer.
 //
 // The five engines run at the same time, not one after another: each fills its own line buffer,
-// and the mixer reads all five when they are done. The four tilemap engines share one tile-VRAM
-// port and one tile-ROM port, so each port has a round-robin arbiter in front of it and a queue
-// behind it that remembers which engine each reply belongs to - the memories answer in order, so
-// a queue of requester numbers is enough to route them.
+// and the mixer reads all five when they are done. The tilemap engines share one tile-VRAM
+// port and one tile-ROM port, each behind a round-robin arbiter. Tile VRAM answers in order, so
+// a queue of engine numbers routes its replies; tile ROM goes through hng64_romcache, which
+// names the engine with each reply.
 //
 // The line buffers are double-buffered and the block runs a line ahead: while the engines fill
 // one bank for line N, the mixer reads the other and emits line N-1. So a line costs the longer
@@ -95,7 +95,8 @@ module hng64_video (
     output logic  [7:0] dbg_busy,   // {line pass, sprites, 3D fetch, tilemaps 3:0, mixer}
     output logic [48:0] dbg_spr,    // hng64_sprite's dbg_q
     // the tilemap engines and their arbiters, for probe Q: {engine 1's dbg_q, engine 0's,
-    // vq_w, vq_r, rq_w, rq_r, rq_n, e_vrd, e_rrd, e_run, e_busy, e_wait, e_pend, e_ph}
+    // vq_w, vq_r, the ROM cache's dbg, e_vrd, e_rrd, e_run, e_busy, e_wait, e_pend, and for each
+    // engine whether it is past its first layer}
     output logic [185:0] dbg_tq,
     output logic  [59:0] dbg_sc,    // {mixed, passed, emitted} sprite pixels, the last frame
     // the sprite engine's ports, for probe R: {line, line start, pixels 1 and 0, their x, their
@@ -128,11 +129,14 @@ module hng64_video (
         end
 
     // ---- the tilemap layers: two engines, two layers each ------------------------------------------
-    // Engine e draws layer 2e and then layer 2e+1 of each line. The per-layer signals below are what
+    // Engine e draws layer 2e and then layer 2e+1 of each line, or the other engine's second layer
+    // if that one is still on its first: roadedge's canyon has a layer that waits on SDRAM for
+    // 3,680 clocks of a line with another, of 750, behind it on the same engine while the first
+    // engine is done at 2,319 (frame 2060, sim/core_tb). The per-layer signals below are what
     // four engines had, for the line buffers; the VRAM and ROM arbiters below are per engine. A
     // layer's replies are all back before its engine moves on (busy falls only then). Four engines were 5,880 ALUTs in quartus_map. Per layer the
-    // captures' worst line is 2,621 cycles (fatfurwa f2500, layer 3) and most are 600-900, against
-    // 3,840 a line at full speed.
+    // captures' worst line is 1,085 cycles (fatfurwa's layer 3 on its side, a ROM word a pixel) and 62 of
+    // 77 are 700 or under, against 3,840 a line at full speed.
     logic  [3:0] tm_start, tm_busy, tm_we;
     logic  [8:0] tm_x [0:3];
     logic [15:0] tm_pix [0:3];
@@ -149,20 +153,21 @@ module hng64_video (
     wire [63:0] prom_msb = reverse_bytes(prom_data);
 
     logic  [1:0] e_start, e_busy, e_we, e_vrd, e_rrd;
-    logic  [1:0] e_ph;                      // the layer of its pair engine e is on
+    logic  [1:0] e_cur [0:1];               // the layer engine e is on
+    logic  [3:0] l_taken;                   // the layers begun in this line
     logic  [1:0] e_run, e_wait;             // e_wait: the clock an engine takes to raise busy
-    logic  [1:0] e_pend;                    // the second layer starts next clock
-    // the layer's registers, registered from e_ph: through the layer mux into the engine's pixel
-    // path missed clk2x by 3.4 ns. e_ph is back at 0 between lines and settles a clock before the
-    // second layer starts, so these are current when an engine starts.
+    logic  [1:0] e_pend;                    // the next layer starts next clock
+    // the layer's registers, registered from e_cur: through the layer mux into the engine's pixel
+    // path missed clk2x by 3.4 ns. e_cur is back at 2e between lines and settles a clock before
+    // another layer starts, so these are current when an engine starts.
     logic [15:0] e_tr [0:1];
     logic [13:0] e_sb [0:1];
     logic  [1:0] e_lay [0:1];
     always_ff @(posedge clk)
         for (int e = 0; e < 2; e++) begin
-            e_tr[e]  <= tileregs[{e[0], e_ph[e]}];
-            e_sb[e]  <= scrollbase[{e[0], e_ph[e]}];
-            e_lay[e] <= {e[0], e_ph[e]};
+            e_tr[e]  <= tileregs[e_cur[e]];
+            e_sb[e]  <= scrollbase[e_cur[e]];
+            e_lay[e] <= e_cur[e];
         end
     logic [16:0] e_vaddr [0:1];
     logic [25:0] e_raddr [0:1];
@@ -176,9 +181,10 @@ module hng64_video (
     // clk2x by 1.7 ns. preserve keeps the two copies apart so each sits by its engine.
     (* preserve *) logic [63:0] e_rdata [0:1];
     logic [1:0] e_rval;
+    logic [63:0] rc_data;               // the reply, from the granule cache (below)
     always_ff @(posedge clk) begin
         e_rval <= rdeliver_e;
-        for (int e = 0; e < 2; e++) e_rdata[e] <= srom_msb;
+        for (int e = 0; e < 2; e++) e_rdata[e] <= rc_data;
     end
 
     logic [67:0] e_dbg [0:1];
@@ -200,28 +206,45 @@ module hng64_video (
         end
     endgenerate
 
+    // a first layer comes from its own engine; a second from whichever engine is on it
     always_comb begin
-        tm_we  = 4'd0;
-        for (int e = 0; e < 2; e++) begin
-            tm_we[{e[0], e_ph[e]}]  = e_we[e];
-            for (int k = 0; k < 2; k++) begin
-                tm_x[2 * e + k]     = e_x[e];
-                tm_pix[2 * e + k]   = e_pix[e];
-                tm_busy[2 * e + k]  = e_run[e];
-            end
+        for (int l = 0; l < 4; l++) begin
+            tm_we[l]   = (e_we[0] && e_cur[0] == 2'(l)) || (e_we[1] && e_cur[1] == 2'(l));
+            tm_x[l]    = e_x[l >> 1];
+            tm_pix[l]  = e_pix[l >> 1];
+            tm_busy[l] = e_run[l >> 1];
+        end
+        for (int l = 1; l < 4; l += 2) begin
+            tm_x[l]    = e_cur[1] == 2'(l) ? e_x[1] : e_x[0];
+            tm_pix[l]  = e_cur[1] == 2'(l) ? e_pix[1] : e_pix[0];
         end
     end
 
+    // an engine between layers, and what it takes: its own second layer, or the other engine's
+    // when that engine is not taking it in the same clock
+    logic [1:0] e_fin, e_more;
+    logic [1:0] e_next [0:1];
+    always_comb begin
+        for (int e = 0; e < 2; e++)
+            e_fin[e] = e_run[e] && !tm_start[0] && !e_wait[e] && !e_pend[e] && !e_busy[e] && !e_start[e];
+        e_next[0] = !l_taken[1] ? 2'd1 : 2'd3;
+        e_more[0] = !l_taken[1] || (!l_taken[3] && !e_fin[1]);
+        e_next[1] = !l_taken[3] ? 2'd3 : 2'd1;
+        e_more[1] = !l_taken[3] || (!l_taken[1] && !e_fin[0]);
+    end
+
     // a line's tm_start (all four bits together) starts each engine on its first layer, and the
-    // second when the first is drawn; a disabled layer never raises busy
+    // next when that is drawn; a disabled layer never raises busy
     always_ff @(posedge clk) begin
         e_start <= 2'd0;
         if (reset) begin
             e_run  <= 2'd0;
             e_wait <= 2'd0;
             e_pend <= 2'd0;
-            e_ph   <= 2'd0;
+            for (int e = 0; e < 2; e++) e_cur[e] <= {e[0], 1'b0};
+            l_taken <= 4'b0101;
         end else begin
+            if (tm_start[0]) l_taken <= 4'b0101;
             for (int e = 0; e < 2; e++) begin
                 if (tm_start[0]) begin
                     e_run[e]   <= 1'b1;
@@ -235,11 +258,12 @@ module hng64_video (
                         e_start[e] <= 1'b1;
                         e_wait[e]  <= 1'b1;
                     end else if (!e_busy[e] && !e_start[e]) begin
-                        if (!e_ph[e]) begin
-                            e_ph[e]   <= 1'b1;
-                            e_pend[e] <= 1'b1;
+                        if (e_more[e]) begin
+                            e_cur[e]            <= e_next[e];
+                            l_taken[e_next[e]]  <= 1'b1;
+                            e_pend[e]           <= 1'b1;
                         end else begin
-                            e_ph[e]  <= 1'b0;
+                            e_cur[e] <= {e[0], 1'b0};
                             e_run[e] <= 1'b0;
                         end
                     end
@@ -259,34 +283,29 @@ module hng64_video (
     // through a 26-bit add into the queue it missed clk2x by 1.3 ns
     wire [25:0] scr_raw = {1'b0, scr_dec[25:6], scr_dec[4:0]} | (scr_dec[5] ? 26'd0 : scr_half);
 
-    // ---- round-robin arbiters between the two engines, and the queues that route replies back ---
+    // ---- round-robin arbiters between the two engines, and the queue that routes tile words back
     // Each engine bounds its own outstanding requests (16 tile words, 60 row words), so two of
-    // them cannot outrun these queues. A queue entry is the engine; its layer is the one it is on,
-    // which cannot change while it has replies outstanding.
+    // them cannot outrun the queue or hng64_romcache. A queue entry is the engine; its layer is
+    // the one it is on, which cannot change while it has replies outstanding.
     logic       vlast, rlast;
-    // Tile ROM requests go to DDR3 from a two-entry queue, which takes an engine's request while
-    // it has room (rq_n, a register): from an engine's request through the pick and the address
-    // translation into the DDR3 issue missed clk2x by 2.1 ns, and from DDR3's grant back into an
-    // engine by 1.9. Replies are tagged as requests enter it, so stay in order.
-    // two entries and a read and a write pointer: a push writes its entry whatever the port does,
-    // and a pop moves rq_rp (shifting a1 into a0 put the arbiter's ready in front of a0's 26
-    // bits' select: 1.2 ns over clk2x)
-    logic  [1:0] rq_n;
-    logic [25:0] rq_e [0:1];
-    logic        rq_rp, rq_wp;
-    wire         rq_take = rq_n != 2'd2;
-    wire         rq_push = rq_take && e_rrd != 2'd0;
-    wire         rq_pop  = srom_ready;
+    // Tile ROM requests go through hng64_romcache, which answers in the order it takes them and
+    // names the engine with each reply.
+    logic        rc_ready;
+    logic [25:3] rc_addr;
+    logic [19:0] rc_dbg;
+    hng64_romcache u_romcache (
+        .clk(clk), .reset(reset),
+        .rq_v(e_rrd != 2'd0), .rq_e(rsel), .rq_a(scr_raw[25:3]), .rq_ready(rc_ready),
+        .m_addr(rc_addr), .m_rd(srom_rd), .m_ready(srom_ready), .m_data(srom_msb), .m_valid(srom_valid),
+        .o_data(rc_data), .o_valid(rdeliver_e), .dbg(rc_dbg));
+    assign srom_addr = {rc_addr, 3'b000};
     logic       vq [0:127];
     logic [7:0] vq_w, vq_r;
-    // Each queue's head entry held in a register, refreshed every clock with the next one when a
+    // The queue's head entry held in a register, refreshed every clock with the next one when a
     // reply takes this one: from the read pointer through the queue's RAM and its bypass into the
     // engines' valid it missed clk2x by 1.5 ns. An entry is written clocks before its reply.
-    logic       vq_h, rq_h;
+    logic       vq_h;
     logic [7:0] vq_r1;                      // vq_r + 1
-    logic [8:0] rq_r1;                      // rq_r + 1
-    logic       rq [0:255];
-    logic [8:0] rq_w, rq_r;
 
     // The choice of whose request to pass on does not depend on whether the memory takes it -
     // that would be a loop - so the pick drives the port and the memory's `ready` decides which
@@ -296,13 +315,10 @@ module hng64_video (
         vsel      = (e_vrd[0] && e_vrd[1]) ? !vlast : e_vrd[1];
         rsel      = (e_rrd[0] && e_rrd[1]) ? !rlast : e_rrd[1];
         vram_addr = e_vaddr[vsel];
-        srom_addr = rq_e[rq_rp];
         vram_rd   = e_vrd != 2'd0;
-        srom_rd   = rq_n != 2'd0;
         vgrant_e  = (vram_ready && vram_rd) ? (2'd1 << vsel) : 2'd0;
-        rgrant_e  = (rq_take && e_rrd != 2'd0) ? (2'd1 << rsel) : 2'd0;
+        rgrant_e  = (rc_ready && e_rrd != 2'd0) ? (2'd1 << rsel) : 2'd0;
         vdeliver_e = vram_valid ? (2'd1 << vq_h) : 2'd0;
-        rdeliver_e = srom_valid ? (2'd1 << rq_h) : 2'd0;
     end
 
     always_ff @(posedge clk) begin
@@ -312,19 +328,7 @@ module hng64_video (
             vq_w  <= 8'd0;
             vq_r  <= 8'd0;
             vq_r1 <= 8'd1;
-            rq_w  <= 9'd0;
-            rq_r  <= 9'd0;
-            rq_r1 <= 9'd1;
-            rq_n  <= 2'd0;
-            rq_rp <= 1'b0;
-            rq_wp <= 1'b0;
         end else begin
-            if (rq_push) begin
-                rq_e[rq_wp] <= scr_raw;
-                rq_wp <= !rq_wp;
-            end
-            if (rq_pop) rq_rp <= !rq_rp;
-            rq_n <= rq_n + 2'(rq_push) - 2'(rq_pop);
             if (vgrant_e != 2'd0) begin
                 vq[vq_w[6:0]] <= vsel;
                 vq_w  <= vq_w + 8'd1;
@@ -335,21 +339,12 @@ module hng64_video (
                 vq_r1 <= vq_r1 + 8'd1;
             end
             vq_h <= vq[vram_valid ? vq_r1[6:0] : vq_r[6:0]];
-            if (rgrant_e != 2'd0) begin
-                rq[rq_w[7:0]] <= rsel;
-                rq_w  <= rq_w + 9'd1;
-                rlast <= rsel;
-            end
-            if (srom_valid) begin
-                rq_r  <= rq_r1;
-                rq_r1 <= rq_r1 + 9'd1;
-            end
-            rq_h <= rq[srom_valid ? rq_r1[7:0] : rq_r[7:0]];
+            if (rgrant_e != 2'd0) rlast <= rsel;
         end
     end
 
-    assign dbg_tq = {e_dbg[1], e_dbg[0], vq_w, vq_r, rq_w, rq_r, rq_n, e_vrd, e_rrd,
-                     e_run, e_busy, e_wait, e_pend, e_ph};
+    assign dbg_tq = {e_dbg[1], e_dbg[0], vq_w, vq_r, rc_dbg, e_vrd, e_rrd,
+                     e_run, e_busy, e_wait, e_pend, e_cur[1] != 2'd2, e_cur[0] != 2'd0};
 
     // ---- the sprite engine, which has both its ports to itself -----------------------------------
     logic spr_start, spr_busy;

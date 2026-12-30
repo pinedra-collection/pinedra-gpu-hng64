@@ -200,6 +200,18 @@ module hng64_geo_engine #(
     localparam int W  = 48;
     localparam int AW = 72;                 // the widest value measured is 58 (sams64 3500)
 
+    // ASHL, SHLI and SHRI shift by one of the amounts their program uses (the package's lists), picked
+    // one-hot: each is then a wiring. As shifters by the immediate they were on the clock's worst
+    // paths: from the accumulator's sign through ASHL's right shift into the accumulator (-0.45 ns,
+    // d1719a3 seed 3), and from M's value through SHLI's into alu2R (-0.20 ns, seed 4).
+    localparam int NSH = 16;
+    localparam int ASHL_N = FRONT ? GEO_ASHL_N_FRONT : GEO_ASHL_N_BACK;
+    localparam int SHLI_N = FRONT ? GEO_SHLI_N_FRONT : GEO_SHLI_N_BACK;
+    localparam int SHRI_N = FRONT ? GEO_SHRI_N_FRONT : GEO_SHRI_N_BACK;
+    localparam logic [NSH*8-1:0] ASHL_K = FRONT ? GEO_ASHL_FRONT : GEO_ASHL_BACK;
+    localparam logic [NSH*8-1:0] SHLI_K = FRONT ? GEO_SHLI_FRONT : GEO_SHLI_BACK;
+    localparam logic [NSH*8-1:0] SHRI_K = FRONT ? GEO_SHRI_FRONT : GEO_SHRI_BACK;
+
     // opcodes: scripts/geo_engine.py OPS, in order
     localparam logic [5:0] NOP = 0, MUL = 1, MAC = 2, MSB = 3, LDA = 4, ADA = 5, ADAV = 6, ASHL = 7,
         ST = 8, STF = 9, STV = 10, DIV = 11, ADD = 12, SUB = 13, MIN = 14, MAX = 15, OR_ = 16,
@@ -236,15 +248,22 @@ module hng64_geo_engine #(
     (* ramstyle = "M10K" *) logic signed [W-1:0] rfX [0:511];    // indexed reads and EMIT's
 
     // ---- state ----------------------------------------------------------------------------------
-    logic        running, brPending, validD, validE, mValid, mWrites, mAccOp, wValid;
+    logic        running, validD, validE, mValid, mWrites, mAccOp, wValid;
+    // brPending stays where it is written. Quartus moved it back through the branch's `taken`, which left
+    // three LUTs of that test ahead of eLive and of everything eLive gates: from there into GETA's
+    // attribute write missed clk3d by 0.205 ns (b309683 seed 3), into AOUT's by 0.033 and into alu2R's
+    // enable by 0.062 (76189a4 seed 4).
+    (* dont_retime *) logic brPending;
     logic  [1:0] cfgStep, mulOp, accOp;     // mulOp: 0 none, 1 MUL, 2 MAC, 3 MSB; accOp: 0, set, add, shift
     logic [10:0] pcSeq, brTarget, pcD, pcE;
     logic [48:0] instrD, instrE, mInstr;
     logic signed [W-1:0]  mVal, wVal, rdA, rdB, rdXraw, rdXq, stxD;
     logic  [8:0] wReg;
     logic signed [AW-1:0] acc, prod, accVal;
-    logic  [6:0]          mShL, mShR;       // ASHL's left and right shifts, one of them 0
-    logic                 mShLeft;
+    logic [NSH-1:0]       mShK;             // ASHL's amount, one-hot over ASHL_K
+    logic [NSH-1:0]       mShKnow;
+    always_comb for (int k = 0; k < NSH; k++) mShKnow[k] = k < ASHL_N && imm[7:0] == ASHL_K[8 * k +: 8];
+    logic [NSH-1:0]       eShlK, eShrK;     // E's immediate, one-hot over SHLI_K and SHRI_K
 
     logic stall;                            // E holds: F, D and E keep their instructions
     logic suV1, suV2, mSu, suHaz;           // the store unit (below)
@@ -272,10 +291,20 @@ module hng64_geo_engine #(
     wire signed [W-1:0] b = zeroB ? '0 : (selMB ? mVal : (selWB ? wVal : rdB));
     // A register branch's operands without M's value: mVal reaches everything, and through the
     // compares into brPending it missed clk3d (2373ebe seed 1, -0.099 ns). A branch whose operand
-    // is M's result waits a clock (brFwd) and takes it from W.
+    // is M's result waits a clock (brFwd) and takes it from W. So does a multiply: from M's value,
+    // which retiming leaves part of the ALU behind, through the select into the multiplier's first
+    // stage was the path that missed in four seeds of six (84e5f17 seed 3 +0.060 ns, 746f29b seed 4
+    // -0.068, 37 endpoints each).
     logic brFwd;
     wire signed [W-1:0] aBr = zeroA ? '0 : (selWA ? wVal : rdA);
     wire signed [W-1:0] bBr = zeroB ? '0 : (selWB ? wVal : rdB);
+    // The multiplier's operands, with copies of W's value of their own, kept apart so each can sit by the
+    // multiplier's blocks: from wVal, placed by the register file 23 columns from them, through aBr
+    // into the multiplier's first stage missed clk3d by 0.255 ns, 5.7 of its 9.9 ns in two routes
+    // (05f03b5 seed 3, the back engine, 37 endpoints).
+    (* preserve, dont_merge *) logic signed [35:0] wValMA, wValMB;
+    wire signed [35:0] aMul = zeroA ? '0 : (selWA ? wValMA : rdA[35:0]);
+    wire signed [35:0] bMul = zeroB ? '0 : (selWB ? wValMB : rdB[35:0]);
 
     // E's op classes, decoded from D's instruction and loaded with it, so what picks a result is
     // registers and not E's opcode.
@@ -291,6 +320,29 @@ module hng64_geo_engine #(
     function automatic logic twoBr(input logic [5:0] op);
         twoBr = op == BLT || op == BGE || op == BEQ || op == BNE;
     endfunction
+    function automatic logic oneBr(input logic [5:0] op);
+        oneBr = op == BZ || op == BNZ || op == BLTZ || op == BGEZ || op == BGTZ;
+    endfunction
+    function automatic logic isMul(input logic [5:0] op);
+        isMul = op == MUL || op == MAC || op == MSB;
+    endfunction
+    // the ops that take no operand from M (brFwd), and those of them that read b
+    function automatic logic noFwd(input logic [5:0] op);
+        noFwd = regBr(op) || isMul(op);
+    endfunction
+    function automatic logic noFwdB(input logic [5:0] op);
+        noFwdB = twoBr(op) || isMul(op);
+    endfunction
+    // STV and STVW take b, their shift, the same way: from M's value through the forward, the add of the
+    // immediate and the test for a left shift into the store's shift amount it missed clk3d by 0.37 ns
+    // (384f5b8 seed 5)
+    function automatic logic noFwdBOnly(input logic [5:0] op);
+        noFwdBOnly = op == STV || op == STVW;
+    endfunction
+    // op waits for the register dst: it is its a, or its b, and op takes that one unforwarded
+    function automatic logic waitsFor(input logic [5:0] op, input logic [8:0] dst, input logic [8:0] ra_, input logic [8:0] rb_);
+        waitsFor = (noFwd(op) && (dst == ra_ || (noFwdB(op) && dst == rb_))) || (noFwdBOnly(op) && dst == rb_);
+    endfunction
     function automatic logic isSt(input logic [5:0] op);
         isSt = op == ST || op == STF || op == STV || op == STVW || op == STLO;
     endfunction
@@ -303,15 +355,23 @@ module hng64_geo_engine #(
     endfunction
     wire  [5:0] dOp = fOp(instrD);
     logic [6:0] eAlu;
-    logic [8:0] eMc;
+    // [9] MIN and MAX, [7] the other alu2 ops: told apart from eAlu2 in the pick of M's next value it
+    // missed clk3d by 0.452 ns (b4c5291 seed 5, the front engine)
+    logic [9:0] eMc;
     logic [7:0] eAlu2;
+    // Branches: [0] always (J JAL RET HALT), [1] BACCN, [2] BACCNN, and by the compare of a with b (0 for the
+    // one-operand ones, zeroB): [3] a < b, [4] a >= b, [5] a == b, [6] a != b, [7] a > b.
+    logic [7:0] eBr;
     logic       eLog2, eIsMc, eAccBr, eLdx, eStx, eEmit, eSt, eWrM, eWait, ePut;
     always_ff @(posedge clk)
         if (reset) begin
             eAlu <= '0; eMc <= '0; eAlu2 <= '0; eLdx <= 1'b0; eLog2 <= 1'b0;
             eIsMc <= 1'b0; eAccBr <= 1'b0; eStx <= 1'b0; eEmit <= 1'b0; eSt <= 1'b0; eWrM <= 1'b0;
-            eWait <= 1'b0; ePut <= 1'b0;
+            eWait <= 1'b0; ePut <= 1'b0; eBr <= '0;
         end else if (!stall) begin
+            eBr    <= {dOp == BGTZ, dOp == BNZ || dOp == BNE, dOp == BZ || dOp == BEQ, dOp == BGEZ || dOp == BGE,
+                       dOp == BLTZ || dOp == BLT, dOp == BACCNN, dOp == BACCN,
+                       dOp == J || dOp == JAL || dOp == RET || dOp == HALT};
             eLdx   <= dOp == LDX;
             eWait  <= dOp == VRD || dOp == VRDS || dOp == GET || dOp == GETA || dOp == DIVR;
             ePut   <= FRONT && (dOp == PUT || dOp == PUTA);
@@ -325,14 +385,19 @@ module hng64_geo_engine #(
                       dOp == ADD || (isMcOp(dOp) && !(dOp == STX || dOp == GETA || dOp == LDA || dOp == ADA ||
                       dOp == ADAV));
             eAlu  <= {dOp == MOVI, dOp == ANDI, dOp == ADDI, dOp == AND_, dOp == OR_, dOp == SUB, dOp == ADD};
-            eMc   <= {dOp == DIVR,
-                      dOp == MIN || dOp == MAX || dOp == SHLI || dOp == SHRI || dOp == NEG || dOp == ABS ||
+            eMc   <= {dOp == MIN || dOp == MAX,
+                      dOp == DIVR,
+                      dOp == SHLI || dOp == SHRI || dOp == NEG || dOp == ABS ||
                           dOp == SEXT16 || dOp == WRAP,
                       dOp == SHLV || dOp == LOG2 || dOp == NORM,
                       FRONT && dOp == VRDS, dOp == VRD || dOp == GET, FRONT && dOp == DL,
                       !FRONT && dOp == TRCP, FRONT && dOp == TRSQ, dOp == LDX};
             eAlu2 <= {FRONT && dOp == WRAP, dOp == SEXT16, dOp == ABS, dOp == NEG, dOp == SHRI, dOp == SHLI,
                       dOp == MAX, dOp == MIN};
+            for (int k = 0; k < NSH; k++) begin
+                eShlK[k] <= k < SHLI_N && instrD[5:0] == SHLI_K[8 * k +: 6];
+                eShrK[k] <= k < SHRI_N && instrD[5:0] == SHRI_K[8 * k +: 6];
+            end
         end
 
     // ALU
@@ -422,13 +487,18 @@ module hng64_geo_engine #(
     (* dont_retime *) logic [6:0] stAmt;
     logic                 stLeft, stRnd;
     logic  [5:0]          slowTop;
+    logic                 slowPos;          // slowA > 0
 
     // suHaz: E's op names a store's register, or reads copy X, while the store is in the unit
     // (decided a clock early, below); portHaz: a store's result takes M next clock, so an op that
     // would write through M then waits
     wire portHaz = suV2 && eWrM && (!eIsMc || mcFinal || eWait);
     // what an op waits for outside the pipeline: EMIT's copy, the link's room
-    wire useHaz = (emBusy && (eLdx || eStx)) || (eEmit && (emBusy || triValid)) || (ePut && !lk_room);
+    // (the room through a register of the engine's own: from the link's, placed by its memory, into E's
+    // hold missed clk3d by 0.343 ns, b4c5291 seed 5, 12 endpoints)
+    (* preserve, dont_merge *) logic roomQ;
+    always_ff @(posedge clk) roomQ <= !reset && lk_room;
+    wire useHaz = (emBusy && (eLdx || eStx)) || (eEmit && (emBusy || triValid)) || (ePut && !roomQ);
     wire mcGo = eLive && eIsMc && !accBranchHazard && !suHaz && !portHaz && !useHaz;
 
     // An op's last step is known the clock before (eWait's aside), so its
@@ -454,9 +524,16 @@ module hng64_geo_engine #(
     end
 
     // the steps' registers
-    wire [AW-1:0] accAbs = acc[AW-1] ? AW'(-acc) : AW'(acc);
     wire [47:0]   bAbs   = b[W-1] ? 48'(-b) : 48'(b);
-    wire          divTake = divD[109:AW] == 0 && divRem >= divD[AW-1:0];
+    // A divide step's subtract, in two halves, the high one for both borrows of the low: its borrow
+    // out is the compare. As one compare of AW bits and then the subtract's enable it missed clk3d
+    // by 0.49 ns (70d2869 seed 3).
+    localparam int DH = AW / 2;
+    wire [DH:0]      divLo  = {1'b0, divRem[DH-1:0]} - {1'b0, divD[DH-1:0]};
+    wire [AW-DH:0]   divHi0 = {1'b0, divRem[AW-1:DH]} - {1'b0, divD[AW-1:DH]};
+    wire [AW-DH:0]   divHi1 = {1'b0, divRem[AW-1:DH]} - {1'b0, divD[AW-1:DH]} - 1'b1;
+    wire [AW-DH:0]   divHi  = divLo[DH] ? divHi1 : divHi0;
+    wire          divTake = divD[109:AW] == 0 && !divHi[AW-DH];
     always_ff @(posedge clk)
         if (mcGo)
             case (o)
@@ -471,6 +548,7 @@ module hng64_geo_engine #(
                         slowB <= (o == SHLV) ? b[7:0] : imm[7:0];
                     end else if (mcStep == 1) begin
                         slowTop <= topBit(slowA);
+                        slowPos <= slowA > 0;
                         slowSh  <= (o == SHLV) ? slowB : slowB - $signed({2'b00, topBit(slowA)});
                     end
                 MIN, MAX:
@@ -489,11 +567,22 @@ module hng64_geo_engine #(
     // The divide, beside the pipeline: restoring, on magnitudes; the quotient under 2^imm. den << k is
     // held and shifted down a bit a step, so a step is one compare and one subtract.
     wire divGo = eLive && !stall && o == DIV;
+    // The operands are taken on every clock a live DIV is in E, the last of them the clock it goes: only
+    // the states wait for the stall. (A live op in E always goes, and a divide still running when the next
+    // DIV reaches E has had its DIVR or is given up.) Taken on divGo, from brFwd through the stall into
+    // divRem it missed clk3d by 0.514 ns (d363cc6 seed 5).
+    wire divLoad = eLive && o == DIV;
     always_ff @(posedge clk) begin
         case (divSt)
-            2'd1: divD <= 110'(divDen) << 6'(divLeft - 6'd1);
+            2'd1: begin
+                divD <= 110'(divDen) << 6'(divLeft - 6'd1);
+                // the accumulator's magnitude, a clock after the accumulator is taken: taken as the
+                // magnitude, from the accumulator through the negate it missed clk3d by 0.04 ns
+                // (919ece3 seed 5)
+                if (divRem[AW-1]) divRem <= -divRem;
+            end
             2'd2: if (divLeft != 0) begin
-                if (divTake) divRem <= divRem - divD[AW-1:0];
+                if (divTake) divRem <= {divHi[AW-DH-1:0], divLo[DH-1:0]};
                 divQ    <= {divQ[46:0], divTake};
                 divD    <= divD >> 1;
                 divLeft <= divLeft - 6'd1;
@@ -501,8 +590,8 @@ module hng64_geo_engine #(
             2'd3: divR <= divNeg ? -$signed(W'(divQ)) : $signed(W'(divQ));
             default: ;
         endcase
-        if (divGo) begin
-            divRem  <= accAbs;
+        if (divLoad) begin
+            divRem  <= AW'(acc);
             divDen  <= bAbs;
             divNeg  <= (acc < 0) != (b < 0);
             divQ    <= '0;
@@ -604,32 +693,23 @@ module hng64_geo_engine #(
     // (portHaz is never an op's that does not write through M). The branches, AOUT and VSEEK go on it.
     wire goNotMc = eLive && !accBranchHazard && !brFwd && !suHaz && !useHaz && cfgStep == 2'd0;
 
-    logic        taken;
+    // One compare for all of them and the kind from registers: with a test for each op and the opcode's
+    // pick behind them, from the register file into brPending missed clk3d by 0.811 and 0.259 ns
+    // (b4c5291 seed 5, the front and the back engine; c8d05a1 seed 4 by 0.001).
     logic [10:0] target;
     logic [10:0] retStack [0:3];
     logic  [1:0] retSp;
-    always_comb begin
-        taken  = 1'b0;
-        target = imm[10:0];
-        if (goNotMc)
-            case (o)
-                J, JAL:  taken = 1'b1;
-                RET:     begin taken = 1'b1; target = retStack[2'(retSp - 2'd1)]; end
-                BZ:      taken = aBr == 0;
-                BNZ:     taken = aBr != 0;
-                BLTZ:    taken = aBr < 0;
-                BGEZ:    taken = aBr >= 0;
-                BGTZ:    taken = aBr > 0;
-                BLT:     taken = aBr < bBr;
-                BGE:     taken = aBr >= bBr;
-                BEQ:     taken = aBr == bBr;
-                BNE:     taken = aBr != bBr;
-                BACCN:   taken = acc < 0;
-                BACCNN:  taken = acc >= 0;
-                HALT:    begin taken = 1'b1; target = pcE; end
-                default: ;
-            endcase
-    end
+    wire         cmpLt = aBr < bBr;
+    wire         cmpEq = aBr == bBr;
+    wire         cmpT  = (eBr[3] && cmpLt) || (eBr[4] && !cmpLt) || (eBr[5] && cmpEq) || (eBr[6] && !cmpEq) ||
+                         (eBr[7] && !cmpLt && !cmpEq);
+    wire         taken = cmpT || eBr[0] || (eBr[1] && acc < 0) || (eBr[2] && acc >= 0);
+    always_comb                             // read with eGo only
+        case (o)
+            RET:     target = retStack[2'(retSp - 2'd1)];
+            HALT:    target = pcE;
+            default: target = imm[10:0];
+        endcase
     always_ff @(posedge clk) begin
         if (goNotMc && o == JAL) retStack[retSp] <= pcE + 11'd1;
         if (FRONT && goNotMc && o == AOUT)
@@ -657,9 +737,10 @@ module hng64_geo_engine #(
     end
 
     // slowR, SHLV, LOG2 and NORM's result, every clock by E's class: each reads it
-    // the clock after the step that makes it, so the step need not pick the load.
+    // the clock after the step that makes it, so the step need not pick the load. LOG2's test for a
+    // positive operand is slowPos, made with slowTop: made here it missed clk3d by 0.603 ns (3c3a24a seed 3).
     always_ff @(posedge clk)
-        slowR <= eLog2 ? ((slowA > 0) ? $signed(W'(slowTop)) : $signed({W{1'b1}})) :
+        slowR <= eLog2 ? (slowPos ? $signed(W'(slowTop)) : $signed({W{1'b1}})) :
                          shiftBy(slowA, slowSh);
 
     // the alu2 ops' result, from E's operands at step 0 into alu2R, which M takes at step 1: from
@@ -673,14 +754,18 @@ module hng64_geo_engine #(
         if (mcGo && mcStep == 2'd1) mmA <= eAlu2[0] ? slowA < alu2B : slowA > alu2B;
     always_comb begin
         alu2Next = '0;
-        if (eAlu2[2]) alu2Next |= a <<< imm[5:0];
-        if (eAlu2[3]) alu2Next |= a >>> imm[5:0];
+        for (int k = 0; k < SHLI_N; k++) if (eAlu2[2] && eShlK[k]) alu2Next |= a <<< SHLI_K[8 * k +: 6];
+        for (int k = 0; k < SHRI_N; k++) if (eAlu2[3] && eShrK[k]) alu2Next |= a >>> SHRI_K[8 * k +: 6];
         if (eAlu2[4]) alu2Next |= -a;
         if (eAlu2[5]) alu2Next |= (a < 0) ? -a : a;
         if (eAlu2[6]) alu2Next |= W'($signed(a[15:0]));
         if (eAlu2[7]) alu2Next |= $signed(W'(wrap[a[4:0]]));
     end
-    always_ff @(posedge clk) if (mcGo && mcStep == 2'd0) alu2R <= alu2Next;
+    // alu2R loads on every clock of step 0, not only the one the op goes: the step moves on only with
+    // mcGo, so what M takes is that clock's. With mcGo in its enable, from the branch's `taken` (which
+    // Quartus leaves behind brPending's registers) through eLive and mcGo into alu2R missed clk3d by
+    // 0.062 ns (76189a4 seed 4, the front engine).
+    always_ff @(posedge clk) if (mcStep == 2'd0) alu2R <= alu2Next;
 
     // ---- the store unit ---------------------------------------------------------------------------
     // A store's shift s is STV's and STVW's b + i, else i. Rounded half up, acc / 2^s is
@@ -689,7 +774,7 @@ module hng64_geo_engine #(
     // with suV1, so stall is not their enable. A store issued at c reads the accumulator at c + 1:
     // the op before it has left M by then and the op after it has not.
     logic signed [7:0] stSh1;
-    always_comb stSh1 = (o == STV || o == STVW) ? b[7:0] + imm[7:0] : imm[7:0];
+    always_comb stSh1 = (o == STV || o == STVW) ? bBr[7:0] + imm[7:0] : imm[7:0];
     wire signed [AW-1:0] stRight = acc >>> stAmt;
     logic stRnd2, stLow;                    // stLow: STLO, the low 35 bits
     always_ff @(posedge clk) begin
@@ -726,22 +811,28 @@ module hng64_geo_engine #(
         if (eMc[4]) mcVal |= vWord;
         if (eMc[5]) mcVal |= W'($signed(vWord[15:0]));
         if (eMc[6]) mcVal |= slowR;
-        if (eMc[7]) mcVal |= (eAlu2[1:0] != 2'd0) ? (mmA ? slowA : alu2B) : alu2R;
+        if (eMc[7]) mcVal |= alu2R;
         if (eMc[8]) mcVal |= divR;
+        if (eMc[9]) mcVal |= mmA ? slowA : alu2B;
     end
     always_ff @(posedge clk) begin
         mVal <= suV2 ? $signed(stOut) : mcVal | alu;
         if (eGo) begin
-            prod   <= $signed(a[35:0]) * $signed(b[35:0]);
+            prod   <= aMul * bMul;
             accVal <= AW'(slowA) <<< accSh;
-            // only ASHL uses these; its direction and both amounts registered here, not negated in M
-            // (from mSh through the negation and the shift into acc it missed clk3d by 0.20 ns,
-            // 64f9bd4 seed 6649)
-            mShLeft <= !imm[7];
-            mShL    <= imm[6:0];
-            mShR    <= 7'(-imm[7:0]);
+            // only ASHL uses this
+            mShK <= mShKnow;
         end
     end
+
+`ifndef SYNTHESIS
+    // simulation only: a shift whose amount is not in its program's list would give 0
+    always_ff @(posedge clk)
+        if (!reset && eLive && ((o == ASHL && eGo && !(|(mShKnow))) || (o == SHLI && !(|eShlK)) || (o == SHRI && !(|eShrK)))) begin
+            $display("FAILURE hng64_geo: a shift by %0d is not in the microcode's list", $signed(imm[7:0]));
+            $finish;
+        end
+`endif
 
     // ---- M ---------------------------------------------------------------------------------------
     wire  [8:0] mDst = fD(mInstr);
@@ -757,14 +848,23 @@ module hng64_geo_engine #(
         case (accOp)
             2'd1: accNext = accVal;
             2'd2: accNext = acc + accVal;
-            2'd3: accNext = mShLeft ? (acc <<< mShL) : (acc >>> mShR);
+            2'd3: begin
+                accNext = '0;
+                for (int k = 0; k < ASHL_N; k++)
+                    if (mShK[k])
+                        accNext |= ASHL_K[8 * k + 7] ? (acc >>> 7'(-ASHL_K[8 * k +: 7])) : (acc <<< ASHL_K[8 * k +: 7]);
+            end
             default: ;
         endcase
     end
 
     // the one write port: the configuration at init, STX, or M (E's op or a store's result)
-    logic        wrEn;
-    logic  [8:0] wrAddr;
+    // wrEnP and wrAddrP: the same without the configuration, for the tests of what E forwards. No op
+    // is in E in its two clocks nor the one after (validD and validE are clear), so the tests need
+    // not know it: from cfgStep through the address into selWA missed clk3d by 0.618 ns (b4c5291
+    // seed 5, the front engine).
+    logic        wrEn, wrEnP;
+    logic  [8:0] wrAddr, wrAddrP;
     logic signed [W-1:0] wrData;
     always_comb begin
         wrEn   = (mValid && mWrites && mDst != 0) || mSu;
@@ -775,6 +875,8 @@ module hng64_geo_engine #(
             wrAddr = stxAddr;
             wrData = stxD;
         end
+        wrEnP   = wrEn;
+        wrAddrP = wrAddr;
         if (cfgStep == 2'd1) begin
             wrEn   = 1'b1;
             wrAddr = 9'(GEO_REG_SAMSHO);
@@ -786,6 +888,24 @@ module hng64_geo_engine #(
             wrData = W'(io_vlen);
         end
     end
+    // Whether that write is to the indexed read's address, for bypX, without a + b's carry chain:
+    // a + b == k where every bit of a ^ b ^ k is the carry into it, and the carry out of a bit that
+    // matches is a&b | (a|b)&~k. Quartus had moved bypX's register back through the compare of the
+    // sum, and from it through that compare and rdX into mVal missed clk3d by 0.078 ns (bb72d86 seed 4,
+    // the front engine).
+    wire  [8:0] xSumZ = a[8:0] ^ b[8:0] ^ wrAddrP;
+    wire  [8:0] xSumC = {(a[7:0] & b[7:0]) | ((a[7:0] | b[7:0]) & ~wrAddrP[7:0]), 1'b0};
+    wire        xHit  = emBusy ? wrAddrP == xAddr : (eStx && mcStep == 2'd0) ? wrAddrP == d : xSumZ == xSumC;
+`ifdef VERILATOR
+    always_ff @(posedge clk) if (!reset && xHit != (wrAddrP == xAddr)) begin
+        $display("%m: the indexed read's bypass test differs from the compare of its address"); $stop;
+    end
+`endif
+`ifdef VERILATOR
+    always_ff @(posedge clk) if (!reset && cfgStep != 2'd0 && (validD || validE)) begin
+        $display("%m: an op is under way while the configuration is written"); $stop;
+    end
+`endif
     always_ff @(posedge clk)
         if (wrEn) begin
             rfA[wrAddr] <= wrData;
@@ -799,6 +919,8 @@ module hng64_geo_engine #(
         rdB  <= rfB[rdAddrB];
         wReg <= wrAddr;
         wVal <= wrData;
+        wValMA <= wrData[35:0];
+        wValMB <= wrData[35:0];
     end
 
     // fwdSel: next clock's E instruction is the one read above; next clock's M is E if it goes (a
@@ -861,21 +983,20 @@ module hng64_geo_engine #(
                 endcase
             acc    <= accNext;
             wValid <= wrEn;
-            bypX   <= wrEn && wrAddr == xAddr && xAddr != 0;
+            bypX   <= wrEnP && xHit && wrAddrP != 0;
             // M's next result: E's op if it goes, or the store in U2 (never both: portHaz)
             selMA  <= stall ? suV2 && suD2 == ra : (mNextGo && d == dA) || (suV2 && suD2 == dA);
             selMB  <= stall ? suV2 && suD2 == rb : (mNextGo && d == dB) || (suV2 && suD2 == dB);
             // a clock: in it E holds, M's result moves to W, and selWA or selWB is set for it
-            brFwd  <= stall ? suV2 && regBr(o) && (suD2 == ra || (twoBr(o) && suD2 == rb)) :
-                      regBr(dOp) && ((mNextGo && d != 0 && (d == dA || (twoBr(dOp) && d == dB))) ||
-                                     (suV2 && (suD2 == dA || (twoBr(dOp) && suD2 == dB))));
+            brFwd  <= stall ? suV2 && waitsFor(o, suD2, ra, rb) :
+                      (mNextGo && d != 0 && waitsFor(dOp, d, dA, dB)) || (suV2 && waitsFor(dOp, suD2, dA, dB));
             // the unit next clock: U2 holds U1's store, U1 the one E issues now
             suHaz  <= stall ? suV1 && suHit(o, ra, rb, d, suD1) :
                       (suV1 && suHit(dOp, dA, dB, dD, suD1)) || (eLive && eSt && d != 0 && suHit(dOp, dA, dB, dD, d));
-            selWA  <= wrEn && (stall ? wrAddr == ra : wrAddr == dA);
-            selWB  <= wrEn && (stall ? wrAddr == rb : wrAddr == dB);
+            selWA  <= wrEnP && (stall ? wrAddrP == ra : wrAddrP == dA);
+            selWB  <= wrEnP && (stall ? wrAddrP == rb : wrAddrP == dB);
             zeroA  <= stall ? ra == 0 : dA == 0;
-            zeroB  <= stall ? rb == 0 : dB == 0;
+            zeroB  <= stall ? rb == 0 || oneBr(o) : dB == 0 || oneBr(dOp);
             if (goNotMc && o == JAL) retSp <= retSp + 2'd1;
             if (goNotMc && o == RET) retSp <= retSp - 2'd1;
             if (goNotMc && o == HALT) running <= 1'b0;
@@ -1064,8 +1185,9 @@ module hng64_geo_fifo (
         end
 endmodule
 
-// The words between the engines: 512, the head in a register. `room` is late, and leaves 8 words for
-// what is on its way.
+// The words between the engines: 512, the head in a register. `room` goes at 500 words, a clock after
+// they are there; the front sees it a clock later still, with its word of that clock and the one before
+// on their way, so 505 is the most there are.
 module hng64_geo_link (
     input  wire         clk,
     input  wire         reset,
@@ -1083,6 +1205,9 @@ module hng64_geo_link (
     assign used = n + 10'(push);
     always_ff @(posedge clk) begin
         if (push) ram[w[8:0]] <= wdata;
+`ifdef VERILATOR
+        if (!reset && push && w - rd == 10'd512) begin $display("%m: a word into a full link"); $stop; end
+`endif
         if (next) rdata <= ram[rd[8:0]];
         if (reset) begin
             w     <= '0;

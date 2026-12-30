@@ -8,12 +8,19 @@
 // ROM fits SDRAM. Neither latency is small and DDR3's is not even bounded, so nothing here waits
 // for a read. The engine is a pipeline whose stages pass work forward through queues:
 //
-//   A  walk the line one pixel a clock; at each new tile issue a VRAM read and queue the pixel
-//      row within the tile, which is all stage B needs that the tile word does not give it
-//   B  as tile words come back, work out the tile's ROM address and issue its one to four row
-//      reads, and queue the tile's colour and flip for the emitter
+//   A  walk the line one pixel a clock; at each new piece queue the pixel row and the word within
+//      the tile, and at each new tile issue a VRAM read
+//   B  for each piece work out its word's ROM address from the tile word and issue the read, and
+//      queue the tile's colour and flip for the emitter
 //   C  as ROM beats come back, take the 32-bit half each one carries and queue it
-//   E  emit one pixel a clock, taking a tile's colour and rows off the queues at each boundary
+//   E  emit one pixel a clock, taking a piece's colour and word off the queues at each boundary
+//
+// A PIECE is the run of pixels that one 32-bit ROM word gives: four pixels of a tile's row at
+// 8bpp, eight at 4bpp, fewer when the walk leaves the row or the tile first. A read is one piece's
+// word, and the tile word is read once a tile, however many pieces come from it. Fetching a tile
+// row whole, and its tile word with it, a layer drawn on its side cost four ROM reads and a VRAM
+// read for every pixel: fatfurwa's stage title steps one to two rows a pixel, 2,048 ROM reads a
+// line, and on the board its passes took two lines each (docs/VIDEO_2D.md).
 //
 // A line therefore costs about 512 cycles plus one VRAM latency plus one ROM latency, instead of
 // stalling once per tile row. Both ports return in order, which is what lets the queues pair
@@ -63,7 +70,7 @@ module hng64_tilemap (
     output logic        px_we,
     output logic  [8:0] px_x,
     output logic [15:0] px_pix,         // palette index, 0 transparent
-    // for the stp revision's probe Q: {ast, est, s1_v, b_busy, qa_w, qa_r, qt_w, qb_w, qb_r,
+    // for the stp revision's probe Q: {ast, est, s1_v, b_busy, qa_w, qa_r, qt_w, 5'd0, qt_r,
     // qh_w, qh_r, qw_w, qw_r, scroll_i, scroll_got}
     output logic [67:0] dbg_q
 );
@@ -192,10 +199,6 @@ module hng64_tilemap (
                    + {1'b0, tm_index, 14'd0};
     endfunction
 
-    // registered: tileregs settle before a start, and the first use is after the multiply
-    logic [1:0] words_m1;
-    always_ff @(posedge clk) words_m1 <= big ? (eightbpp ? 2'd3 : 2'd1) : (eightbpp ? 2'd1 : 2'd0);
-
     // ================= stage A: walk the line, issue tile-word reads ============================
 
     logic signed [31:0] fcx, fcy;
@@ -208,35 +211,44 @@ module hng64_tilemap (
     logic signed [31:0] fnx, fny;
     wire  [8:0] f_ntx = tile_x(fnx), f_nty = tile_y(fny);
     wire  [3:0] f_npy = pix_y(fny);
-    // A new tile is a difference between fnx/fny and fcx/fcy in the bits that pick the tile (and
-    // y's pixel row): bits 27:16 under a mask set from the mode. Compared through tile_x/tile_y
-    // from `big` it missed clk2x by 0.8 ns (00a9080 seed 1).
-    logic [11:0] f_mx, f_my;
+    // A new tile is a difference between fnx/fny and fcx/fcy in the bits that pick the tile, a new
+    // piece one in those, y's pixel row or x's word (bits 19:18 at 8bpp, 19 at 4bpp): bits 27:16
+    // under masks set from the mode. Compared through tile_x/tile_y from `big` it missed clk2x by
+    // 0.8 ns (00a9080 seed 1).
+    logic [11:0] f_mx, f_my, f_tx, f_ty;
     always_ff @(posedge clk) begin
-        f_mx <= big ? (alt ? 12'hFF0 : 12'h7F0) : 12'h3F8;
+        f_tx <= big ? (alt ? 12'hFF0 : 12'h7F0) : 12'h3F8;
+        f_ty <= big ? (alt ? 12'h3F0 : 12'h7F0) : 12'h3F8;
+        f_mx <= (big ? (alt ? 12'hFF0 : 12'h7F0) : 12'h3F8) | (eightbpp ? 12'h00C : 12'h008);
         f_my <= big ? (alt ? 12'h3FF : 12'h7FF) : 12'h3FF;
     end
     wire        f_newtile = |((fnx[27:16] ^ fcx[27:16]) & f_mx) || |((fny[27:16] ^ fcy[27:16]) & f_my);
+    wire        f_newword = |((fnx[27:16] ^ fcx[27:16]) & f_tx) || |((fny[27:16] ^ fcy[27:16]) & f_ty);
     wire  [3:0] scroll_last = linemode ? 4'd11 : 4'd7;
     wire [16:0] scroll_addr = (scroll_i < 4'd8) ? (base_addr + {13'd0, scroll_i})
                                                 : (line_addr + {15'd0, scroll_i[1:0]});
 
-    // A -> B: the pixel row inside the tile, and beside it the tile word when it arrives.
-    // The word has to be queued, not taken on the spot: B is busy issuing row reads for up to
-    // four cycles a tile, and a rotating layer asks for a tile a pixel, so a reply landing
-    // during that burst would otherwise be dropped and the queues would lose step.
-    logic [3:0]  qa [0:15];
+    // A -> B: a piece's {new tile, x[19:18], the pixel row}, and the tile words as they arrive, one
+    // for each piece that begins a tile. They are queued, not taken on the spot: B takes a piece
+    // every other clock at best and a turned layer asks for one a pixel.
+    logic [6:0]  qa [0:15];
     logic [31:0] qt [0:15];
-    logic [4:0]  qa_w, qa_r, qt_w;
+    logic [4:0]  qa_w, qa_r, qt_w, qt_r;
     wire  [4:0]  qa_n = qa_w - qa_r;
     wire         qa_full = qa_n >= 5'd15;
-    wire         qt_ready = qt_w != qa_r;      // a tile word has arrived for the entry at qa_r
+    wire  [6:0]  qa_h = qa[qa_r[3:0]];
+    // the piece at qa_r can go: it is of the tile before, or its tile word has arrived
+    wire         qt_ready = qa_w != qa_r && (!qa_h[6] || qt_w != qt_r);
 
     // ================= stage B: tile word -> row reads ==========================================
     logic [31:0] bword;
     logic [3:0]  b_py;
-    logic [1:0]  b_wi;
+    logic [1:0]  b_pg;                  // the piece's x[19:18]
     logic        b_busy;
+    // which of the row's words: x within the tile, turned by flipx (bit 22), above its two low bits
+    // at 8bpp and its three low at 4bpp
+    wire  [1:0]  b_g  = bword[22] ? ~b_pg : b_pg;
+    wire  [1:0]  b_wi = eightbpp ? (big ? b_g : {1'b0, b_g[0]}) : (big ? {1'b0, b_g[1]} : 2'd0);
 
     wire [31:0] btile = (videoreg1[16] && bword[21]) ? ((bword & anim_mask) | anim_bits) : bword;
     wire [20:0] tileno = btile[20:0];
@@ -254,10 +266,8 @@ module hng64_tilemap (
     // adds missed clk2x by 1.3 ns into bq (00a9080 seed 2).
     wire [25:0] b_word_addr = tile_base | {18'd0, b_wi[1], b_row_y[3], b_wi[0], b_row_y[2:0], 2'b00};
 
-    // B -> E: colour and x flip, one entry a tile
-    logic [16:0] qb [0:15];             // {colour[15:0], flipx}
-    logic  [4:0] qb_w, qb_r;
-    wire   [4:0] qb_n = qb_w - qb_r;
+    // B -> E: colour and x flip, an entry a piece, beside its word's in qh and qw
+    logic [16:0] qb [0:63];             // {colour[15:0], flipx}
 
     // B -> C: which half of the 64-bit beat each outstanding read wants
     logic        qh [0:63];
@@ -267,7 +277,7 @@ module hng64_tilemap (
     // ================= stage C: beats -> 32-bit row words =======================================
     // The port has no back-pressure, so stage C must always have somewhere to put a beat. Stage B
     // therefore issues only while the words already queued plus the replies still owed leave
-    // room; a rotating layer, which wants a tile a pixel, reaches this limit every line.
+    // room; a turned layer, which wants a word a pixel, reaches this limit every line.
     logic [31:0] qw [0:63];
     logic  [6:0] qw_w, qw_r;
     wire   [6:0] qw_n = qw_w - qw_r;
@@ -276,24 +286,23 @@ module hng64_tilemap (
     // compares into every qb entry's write it missed clk2x by 1.0 ns. A clock late it has not seen
     // the read B issued in the clock before, so each limit is one lower; B issues one a clock.
     logic        b_room = 1'b0;
-    always_ff @(posedge clk) b_room <= qb_n < 5'd14 && qh_n < 7'd62 && qw_owed < 8'd59;
+    always_ff @(posedge clk) b_room <= qh_n < 7'd62 && qw_owed < 8'd59;
 
     // ================= stage E: pixels ==========================================================
 
     logic signed [31:0] cx, cy;
     logic  [8:0] x;
-    logic [31:0] rowwords [0:3];
+    logic [31:0] word;
     logic [15:0] colour;
     logic        flipx;
     logic  [3:0] mos_x;
     logic [15:0] held;
     logic        started, stopped;
-    logic  [1:0] pop_i;
 
     wire signed [31:0] next_cx = cx + incxx;
     wire signed [31:0] next_cy = cy + incxy;
-    // another tile, or another row of the same one: stage A's test, on cx/cy (through tile_x and
-    // tile_y from the mode bits into est it missed clk2x by 0.38 ns, f52fa64 seed 2)
+    // another piece: stage A's test, on cx/cy (through tile_x and tile_y from the mode bits into
+    // est it missed clk2x by 0.38 ns, f52fa64 seed 2)
     wire e_newtile = |((next_cx[27:16] ^ cx[27:16]) & f_mx) || |((next_cy[27:16] ^ cy[27:16]) & f_my);
     wire [3:0] px_in_tile = big ? cx[19:16] : {1'b0, cx[18:16]};
 
@@ -308,10 +317,8 @@ module hng64_tilemap (
     wire y_in_map = (cy[31:26] & e_my) == 6'd0;
     wire in_range = x_in_map && y_in_map;
     wire draw_ok  = in_range && !stopped;
-    // A tile is ready when its colour entry and all of its row words have arrived. The test
-    // holds only before the first word is taken: after that the rest are already queued, and
-    // re-testing would stall the last tile of the line for words that will never come.
-    wire tile_ready = (qb_n != 5'd0) && (qw_n > {5'd0, words_m1});
+    // A piece is ready when its word has arrived; its colour entry was written when B asked
+    wire tile_ready = qw_n != 7'd0;
 
     // E_EMIT picks the pixel (stage 1, s1_*); the next clock adds the tile colour, applies mosaic
     // and writes (stage 2). Selecting and combining in one clock missed clk2x by 3.35 ns.
@@ -335,13 +342,12 @@ module hng64_tilemap (
         est_code = '0;
         for (int k = 0; k <= int'(E_DONE); k++) if (est == estate_t'(k)) est_code = 2'(k);
     end
-    assign dbg_q = {ast_code, est_code, s1_v, b_busy, qa_w, qa_r, qt_w, qb_w, qb_r,
+    assign dbg_q = {ast_code, est_code, s1_v, b_busy, qa_w, qa_r, qt_w, 5'd0, qt_r,
                     qh_w, qh_r, qw_w, qw_r, scroll_i, scroll_got};
 
     // Pixel out of the fetched row. Bit offsets are MSB-first across the word, so offset k is
     // word[31-k]: 4bpp xoffsets 24,28,8,12,16,20,0,4 (hng64.cpp:1678) and 8bpp 24,8,16,0.
     wire [3:0]  xt   = flipx ? (big ? ~px_in_tile : {1'b0, ~px_in_tile[2:0]}) : px_in_tile;
-    wire [31:0] word = eightbpp ? rowwords[xt[3:2]] : rowwords[{1'b0, xt[3]}];
     logic [7:0] pix;
     always_comb begin
         if (eightbpp) begin
@@ -394,7 +400,11 @@ module hng64_tilemap (
             end else begin
             vram_rd <= 1'b0;
             case (ast)
-                A_IDLE: if (start) ast <= A_GO;
+                // no piece is queued between lines: B goes by qa_w, and a mosaic line waits in A_MOS
+                A_IDLE: begin
+                    qa_w <= 5'd0;
+                    if (start) ast <= A_GO;
+                end
 
                 A_GO: if (!enable) begin
                     ast <= A_IDLE;
@@ -486,7 +496,7 @@ module hng64_tilemap (
                     fny       <= fcy + incxy;
                     vram_addr <= tile_index(tile_x(fcx), tile_y(fcy));
                     vram_rd   <= 1'b1;
-                    qa[qa_w[3:0]] <= pix_y(fcy);
+                    qa[qa_w[3:0]] <= {1'b1, fcx[19:18], pix_y(fcy)};
                     qa_w      <= qa_w + 5'd1;
                     ast       <= A_WALK;
                 end
@@ -503,8 +513,8 @@ module hng64_tilemap (
                         fny <= fny + incxy;
                         if (f_newtile) begin
                             vram_addr <= tile_index(f_ntx, f_nty);
-                            vram_rd   <= 1'b1;
-                            qa[qa_w[3:0]] <= f_npy;
+                            vram_rd   <= f_newword;
+                            qa[qa_w[3:0]] <= {f_newword, fnx[19:18], f_npy};
                             qa_w      <= qa_w + 5'd1;
                         end
                     end
@@ -563,33 +573,31 @@ module hng64_tilemap (
         if (reset) begin
             b_busy <= 1'b0;
             qa_r   <= 5'd0;
-            qb_w   <= 5'd0;
+            qt_r   <= 5'd0;
             qh_w   <= 7'd0;
         end else if (eng_idle) begin
             b_busy <= 1'b0;
             qa_r   <= 5'd0;
-            qb_w   <= 5'd0;
+            qt_r   <= 5'd0;
             qh_w   <= 7'd0;
         end else begin
             if (!b_busy) begin
                 if (qt_ready) begin
-                    bword  <= qt[qa_r[3:0]];
-                    b_py   <= qa[qa_r[3:0]];
+                    if (qa_h[6]) begin              // the piece begins a tile: its word
+                        bword <= qt[qt_r[3:0]];
+                        qt_r  <= qt_r + 5'd1;
+                    end
+                    b_pg   <= qa_h[5:4];
+                    b_py   <= qa_h[3:0];
                     qa_r   <= qa_r + 5'd1;
-                    b_wi   <= 2'd0;
                     b_busy <= 1'b1;
                 end
             end else if (b_issue) begin             // bq takes the read
                 qh[qh_w[5:0]] <= b_word_addr[2];
-                qh_w     <= qh_w + 7'd1;
-                if (b_wi == words_m1) begin
-                    qb[qb_w[3:0]] <= {eightbpp ? {4'd0, bword[31:28], 8'd0}
-                                               : {4'd0, bword[31:24], 4'd0}, bword[22]};
-                    qb_w   <= qb_w + 5'd1;
-                    b_busy <= 1'b0;
-                end else begin
-                    b_wi <= b_wi + 2'd1;
-                end
+                qb[qh_w[5:0]] <= {eightbpp ? {4'd0, bword[31:28], 8'd0}
+                                           : {4'd0, bword[31:24], 4'd0}, bword[22]};
+                qh_w   <= qh_w + 7'd1;
+                b_busy <= 1'b0;
             end
         end
     end
@@ -622,7 +630,6 @@ module hng64_tilemap (
         s1_v <= 1'b0;
         if (reset) begin
             est  <= E_IDLE;
-            qb_r <= 5'd0;
             qw_r <= 7'd0;
         end else begin
             case (est)
@@ -633,25 +640,17 @@ module hng64_tilemap (
                     mos_x   <= 4'd0;
                     started <= 1'b0;
                     stopped <= 1'b0;
-                    qb_r    <= 5'd0;
                     qw_r    <= 7'd0;
-                    pop_i   <= 2'd0;
                     est     <= E_WAIT;
                 end
 
-                // take one tile's colour and its row words off the queues
-                E_WAIT: if (pop_i != 2'd0 || tile_ready) begin
-                    rowwords[pop_i] <= qw[qw_r[5:0]];
-                    qw_r <= qw_r + 7'd1;
-                    if (pop_i == words_m1) begin
-                        colour <= qb[qb_r[3:0]][16:1];
-                        flipx  <= qb[qb_r[3:0]][0];
-                        qb_r   <= qb_r + 5'd1;
-                        pop_i  <= 2'd0;
-                        est    <= E_EMIT;
-                    end else begin
-                        pop_i <= pop_i + 2'd1;
-                    end
+                // take one piece's colour and word off the queues
+                E_WAIT: if (tile_ready) begin
+                    word   <= qw[qw_r[5:0]];
+                    colour <= qb[qw_r[5:0]][16:1];
+                    flipx  <= qb[qw_r[5:0]][0];
+                    qw_r   <= qw_r + 7'd1;
+                    est    <= E_EMIT;
                 end
 
                 E_EMIT: begin
@@ -673,7 +672,6 @@ module hng64_tilemap (
                         est <= E_DONE;
                     end else begin
                         x <= x + 9'd1;
-                        // another tile, or another row of the same one when the line rotates
                         if (e_newtile) est <= E_WAIT;
                     end
                 end

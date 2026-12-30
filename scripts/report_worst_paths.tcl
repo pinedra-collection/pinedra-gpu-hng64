@@ -16,9 +16,9 @@ read_sdc
 update_timing_netlist
 
 # --- core-specific: edit for this core -------------------------------------
-# The main core clock, as the STA names it. Not the template's emu PLL output 0: this core's PLL is
-# an altera_pll instance, counter 1 is clk1x 62.5 MHz, which HyperNG64.sv drives clk_sys with.
-set clk "emu|pll|pll_inst|altera_pll_i|cyclonev_pll|counter\[1\].output_counter|divclk"
+# The clock looked at, as the STA names it: the core's PLL (hng64_top u_hng in Pinedra's top), counter 1,
+# clk1x 62.5 MHz.
+set clk "u_hng|pll|pll_inst|altera_pll_i|cyclonev_pll|counter\[1\].output_counter|divclk"
 # ---------------------------------------------------------------------------
 
 report_timing -setup -npaths 15 -detail full_path -from_clock $clk -to_clock $clk \

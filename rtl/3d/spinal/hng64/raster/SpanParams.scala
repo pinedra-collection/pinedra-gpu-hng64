@@ -13,20 +13,13 @@ import spinal.lib._
   */
 case class SpanParams(c: RasterConfig) extends Component {
   val io = new Bundle {
-    val i = slave(Stream(SpanWalker.Walk()))
+    val i = slave(Stream(SpanParams.Offs(c)))
     val tri = in(TriangleSetup.Output(c))
     val o = master(Stream(SpanWalker.Span(c)))
     val idle = out Bool ()
   }
-  val ob = c.pixBits + 1
 
-  val a = (io.i ~~ { w =>
-    val o = SpanParams.Offs(c)
-    o.w := w
-    o.ox := (w.x0.resize(ob bits).asSInt - io.tri.x0.resize(ob bits)).resize(ob bits)
-    o.oy := (w.y.resize(ob bits).asSInt - io.tri.y0.resize(ob bits)).resize(ob bits)
-    o
-  }).m2sPipe()
+  val a = io.i.m2sPipe()
 
   val b = (a ~~ { r =>
     val o = SpanParams.Prods(c)
@@ -57,6 +50,15 @@ object SpanParams {
   case class Offs(c: RasterConfig) extends Bundle {
     val w = SpanWalker.Walk()
     val ox, oy = SInt(c.pixBits + 1 bits)
+  }
+  /** A span with its offsets from the triangle's first vertex. */
+  def offs(c: RasterConfig, w: SpanWalker.Walk, tri: TriangleSetup.Output): Offs = {
+    val ob = c.pixBits + 1
+    val o = Offs(c)
+    o.w := w
+    o.ox := (w.x0.resize(ob bits).asSInt - tri.x0.resize(ob bits)).resize(ob bits)
+    o.oy := (w.y.resize(ob bits).asSInt - tri.y0.resize(ob bits)).resize(ob bits)
+    o
   }
   case class Prods(c: RasterConfig) extends Bundle {
     val w = SpanWalker.Walk()

@@ -1,12 +1,12 @@
 // Generator : SpinalHDL v1.13.0    git head : d9d72474863badf47d8585d187f3e04ae4749c59
 // Component : hng64_raster
-// Git hash  : 84e5f17c9947e832975580ce5989c0f27d811836
+// Git hash  : 28c85086e9b871477ffb55f57da4e9b8d03f5ec1
 
 `timescale 1ns/1ps
 
 module hng64_raster (
   input  wire          io_tri_valid,
-  output reg           io_tri_ready,
+  output wire          io_tri_ready,
   input  wire [23:0]   io_tri_payload_v_0_0,
   input  wire [23:0]   io_tri_payload_v_0_1,
   input  wire [23:0]   io_tri_payload_v_1_0,
@@ -67,6 +67,7 @@ module hng64_raster (
   wire                walker_io_drained;
   wire                texCache_io_rdData_valid;
   wire                texBlock_io_rdData_valid;
+  wire                spanQ_io_push_valid;
   reg                 spanQ_io_pop_ready;
   wire       [0:0]    streamMux_io_select;
   wire       [0:0]    streamMux_1_io_select;
@@ -279,7 +280,12 @@ module hng64_raster (
   wire       [27:0]   streamMux_1_io_output_payload_addr;
   wire       [63:0]   streamMux_1_io_output_payload_data;
   wire       [7:0]    streamMux_1_io_output_payload_be;
-  wire                _zz_io_busy;
+  wire       [13:0]   _zz_io_o_map_payload_ox;
+  wire       [13:0]   _zz_io_o_map_payload_ox_1;
+  wire       [13:0]   _zz_io_o_map_payload_ox_2;
+  wire       [13:0]   _zz_io_o_map_payload_oy;
+  wire       [13:0]   _zz_io_o_map_payload_oy_1;
+  wire       [13:0]   _zz_io_o_map_payload_oy_2;
   wire                triIn_valid;
   wire                triIn_ready;
   wire       [23:0]   triIn_payload_v_0_0;
@@ -306,6 +312,7 @@ module hng64_raster (
   wire       [43:0]   triIn_payload_dy_v_4;
   wire       [66:0]   triIn_payload_attr;
   reg                 io_tri_rValid;
+  wire                triIn_fire;
   reg        [23:0]   io_tri_rData_v_0_0;
   reg        [23:0]   io_tri_rData_v_0_1;
   reg        [23:0]   io_tri_rData_v_1_0;
@@ -329,16 +336,27 @@ module hng64_raster (
   reg        [43:0]   io_tri_rData_dy_v_3;
   reg        [43:0]   io_tri_rData_dy_v_4;
   reg        [66:0]   io_tri_rData_attr;
-  wire                when_Stream_l477;
+  wire                io_o_map_valid;
+  wire                io_o_map_ready;
+  wire       [8:0]    io_o_map_payload_w_x0;
+  wire       [8:0]    io_o_map_payload_w_x1;
+  wire       [8:0]    io_o_map_payload_w_y;
+  wire       [13:0]   io_o_map_payload_ox;
+  wire       [13:0]   io_o_map_payload_oy;
   wire                walkOut_valid;
   wire                walkOut_ready;
-  wire       [8:0]    walkOut_payload_x0;
-  wire       [8:0]    walkOut_payload_x1;
-  wire       [8:0]    walkOut_payload_y;
-  reg                 io_o_rValidN;
-  reg        [8:0]    io_o_rData_x0;
-  reg        [8:0]    io_o_rData_x1;
-  reg        [8:0]    io_o_rData_y;
+  wire       [8:0]    walkOut_payload_w_x0;
+  wire       [8:0]    walkOut_payload_w_x1;
+  wire       [8:0]    walkOut_payload_w_y;
+  wire       [13:0]   walkOut_payload_ox;
+  wire       [13:0]   walkOut_payload_oy;
+  reg                 io_o_map_rValidN;
+  reg        [8:0]    io_o_map_rData_w_x0;
+  reg        [8:0]    io_o_map_rData_w_x1;
+  reg        [8:0]    io_o_map_rData_w_y;
+  reg        [13:0]   io_o_map_rData_ox;
+  reg        [13:0]   io_o_map_rData_oy;
+  reg                 spanRoom;
   wire                spans_valid;
   wire                spans_ready;
   wire       [8:0]    spans_payload_x0;
@@ -370,7 +388,7 @@ module hng64_raster (
   reg        [31:0]   io_pop_rData_dx_v_3;
   reg        [31:0]   io_pop_rData_dx_v_4;
   reg        [66:0]   io_pop_rData_attr;
-  wire                when_Stream_l477_1;
+  wire                when_Stream_l477;
   wire                skid0_valid;
   wire                skid0_ready;
   wire       [8:0]    skid0_payload_0_x;
@@ -391,7 +409,7 @@ module hng64_raster (
   wire       [31:0]   skid0_payload_1_p_v_4;
   wire       [66:0]   skid0_payload_1_attr;
   wire                skid0_payload_1_ok;
-  reg                 io_o_rValidN_1;
+  reg                 io_o_rValidN;
   reg        [8:0]    io_o_rData_0_x;
   reg        [8:0]    io_o_rData_0_y;
   reg        [29:0]   io_o_rData_0_p_v_0;
@@ -498,7 +516,7 @@ module hng64_raster (
   wire       [7:0]    skid1_payload_light1;
   wire                skid1_payload_nib1;
   wire       [4:0]    skid1_payload_off1;
-  reg                 io_o_rValidN_2;
+  reg                 io_o_rValidN_1;
   reg        [8:0]    io_o_rData_f_x;
   reg        [8:0]    io_o_rData_f_y;
   reg        [29:0]   io_o_rData_f_z;
@@ -527,7 +545,7 @@ module hng64_raster (
   wire                skid2_payload_f_tex4bpp;
   wire       [15:0]   skid2_payload_f_pal;
   wire       [7:0]    skid2_payload_texel;
-  reg                 io_o_rValidN_3;
+  reg                 io_o_rValidN_2;
   reg        [8:0]    io_o_rData_f_x_1;
   reg        [8:0]    io_o_rData_f_y_1;
   reg        [29:0]   io_o_rData_f_z_1;
@@ -539,8 +557,16 @@ module hng64_raster (
   reg                 io_o_rData_f_tex4bpp_1;
   reg        [15:0]   io_o_rData_f_pal_1;
   reg        [7:0]    io_o_rData_texel;
+  reg                 busyA;
+  reg                 busyB;
+  reg                 busyC;
 
-  assign _zz_io_busy = ((io_tri_valid || triIn_valid) || setup_io_o_valid);
+  assign _zz_io_o_map_payload_ox = _zz_io_o_map_payload_ox_1;
+  assign _zz_io_o_map_payload_ox_1 = {5'd0, walker_io_o_payload_x0};
+  assign _zz_io_o_map_payload_ox_2 = {{1{setup_io_o_payload_x0[12]}}, setup_io_o_payload_x0};
+  assign _zz_io_o_map_payload_oy = _zz_io_o_map_payload_oy_1;
+  assign _zz_io_o_map_payload_oy_1 = {5'd0, walker_io_o_payload_y};
+  assign _zz_io_o_map_payload_oy_2 = {{1{setup_io_o_payload_y0[12]}}, setup_io_o_payload_y0};
   hng64_raster_TriangleSetup setup (
     .io_i_valid          (triIn_valid                    ), //i
     .io_i_ready          (setup_io_i_ready               ), //o
@@ -634,7 +660,7 @@ module hng64_raster (
     .io_i_payload_dy_v_4 (setup_io_o_payload_dy_v_4[31:0]), //i
     .io_i_payload_attr   (setup_io_o_payload_attr[66:0]  ), //i
     .io_o_valid          (walker_io_o_valid              ), //o
-    .io_o_ready          (io_o_rValidN                   ), //i
+    .io_o_ready          (io_o_map_ready                 ), //i
     .io_o_payload_x0     (walker_io_o_payload_x0[8:0]    ), //o
     .io_o_payload_x1     (walker_io_o_payload_x1[8:0]    ), //o
     .io_o_payload_y      (walker_io_o_payload_y[8:0]     ), //o
@@ -704,7 +730,7 @@ module hng64_raster (
     .io_i_payload_dx_v_4  (split_io_o_payload_dx_v_4[31:0]  ), //i
     .io_i_payload_attr    (split_io_o_payload_attr[66:0]    ), //i
     .io_o_valid           (pixels_io_o_valid                ), //o
-    .io_o_ready           (io_o_rValidN_1                   ), //i
+    .io_o_ready           (io_o_rValidN                     ), //i
     .io_o_payload_0_x     (pixels_io_o_payload_0_x[8:0]     ), //o
     .io_o_payload_0_y     (pixels_io_o_payload_0_y[8:0]     ), //o
     .io_o_payload_0_p_v_0 (pixels_io_o_payload_0_p_v_0[29:0]), //o
@@ -814,7 +840,7 @@ module hng64_raster (
     .io_wr_payload_at         (texBlock_io_hole_payload_at[17:0]  ), //i
     .io_wr_payload_zero       (texBlock_io_hole_payload_zero      ), //i
     .io_o_valid               (holes_io_o_valid                   ), //o
-    .io_o_ready               (io_o_rValidN_2                     ), //i
+    .io_o_ready               (io_o_rValidN_1                     ), //i
     .io_o_payload_f_x         (holes_io_o_payload_f_x[8:0]        ), //o
     .io_o_payload_f_y         (holes_io_o_payload_f_y[8:0]        ), //o
     .io_o_payload_f_z         (holes_io_o_payload_f_z[29:0]       ), //o
@@ -853,7 +879,7 @@ module hng64_raster (
     .io_i_payload_nib1      (skid1_payload_nib1                ), //i
     .io_i_payload_off1      (skid1_payload_off1[4:0]           ), //i
     .io_o_valid             (texCache_io_o_valid               ), //o
-    .io_o_ready             (io_o_rValidN_3                    ), //i
+    .io_o_ready             (io_o_rValidN_2                    ), //i
     .io_o_payload_f_x       (texCache_io_o_payload_f_x[8:0]    ), //o
     .io_o_payload_f_y       (texCache_io_o_payload_f_y[8:0]    ), //o
     .io_o_payload_f_z       (texCache_io_o_payload_f_z[29:0]   ), //o
@@ -944,9 +970,11 @@ module hng64_raster (
   hng64_raster_SpanParams spanParams (
     .io_i_valid          (walkOut_valid                       ), //i
     .io_i_ready          (spanParams_io_i_ready               ), //o
-    .io_i_payload_x0     (walkOut_payload_x0[8:0]             ), //i
-    .io_i_payload_x1     (walkOut_payload_x1[8:0]             ), //i
-    .io_i_payload_y      (walkOut_payload_y[8:0]              ), //i
+    .io_i_payload_w_x0   (walkOut_payload_w_x0[8:0]           ), //i
+    .io_i_payload_w_x1   (walkOut_payload_w_x1[8:0]           ), //i
+    .io_i_payload_w_y    (walkOut_payload_w_y[8:0]            ), //i
+    .io_i_payload_ox     (walkOut_payload_ox[13:0]            ), //i
+    .io_i_payload_oy     (walkOut_payload_oy[13:0]            ), //i
     .io_tri_x0           (setup_io_o_payload_x0[12:0]         ), //i
     .io_tri_x1           (setup_io_o_payload_x1[12:0]         ), //i
     .io_tri_y0           (setup_io_o_payload_y0[12:0]         ), //i
@@ -977,7 +1005,7 @@ module hng64_raster (
     .io_tri_dy_v_4       (setup_io_o_payload_dy_v_4[31:0]     ), //i
     .io_tri_attr         (setup_io_o_payload_attr[66:0]       ), //i
     .io_o_valid          (spanParams_io_o_valid               ), //o
-    .io_o_ready          (spanQ_io_push_ready                 ), //i
+    .io_o_ready          (spanRoom                            ), //i
     .io_o_payload_x0     (spanParams_io_o_payload_x0[8:0]     ), //o
     .io_o_payload_x1     (spanParams_io_o_payload_x1[8:0]     ), //o
     .io_o_payload_y      (spanParams_io_o_payload_y[8:0]      ), //o
@@ -997,7 +1025,7 @@ module hng64_raster (
     .reset               (reset                               )  //i
   );
   hng64_raster_StreamFifo_11 spanQ (
-    .io_push_valid          (spanParams_io_o_valid               ), //i
+    .io_push_valid          (spanQ_io_push_valid                 ), //i
     .io_push_ready          (spanQ_io_push_ready                 ), //o
     .io_push_payload_x0     (spanParams_io_o_payload_x0[8:0]     ), //i
     .io_push_payload_x1     (spanParams_io_o_payload_x1[8:0]     ), //i
@@ -1065,14 +1093,8 @@ module hng64_raster (
     .io_output_payload_data   (streamMux_1_io_output_payload_data[63:0]), //o
     .io_output_payload_be     (streamMux_1_io_output_payload_be[7:0]   )  //o
   );
-  always @(*) begin
-    io_tri_ready = triIn_ready;
-    if(when_Stream_l477) begin
-      io_tri_ready = 1'b1;
-    end
-  end
-
-  assign when_Stream_l477 = (! triIn_valid);
+  assign triIn_fire = (triIn_valid && triIn_ready);
+  assign io_tri_ready = (! io_tri_rValid);
   assign triIn_valid = io_tri_rValid;
   assign triIn_payload_v_0_0 = io_tri_rData_v_0_0;
   assign triIn_payload_v_0_1 = io_tri_rData_v_0_1;
@@ -1098,20 +1120,30 @@ module hng64_raster (
   assign triIn_payload_dy_v_4 = io_tri_rData_dy_v_4;
   assign triIn_payload_attr = io_tri_rData_attr;
   assign triIn_ready = setup_io_i_ready;
-  assign walkOut_valid = (walker_io_o_valid || (! io_o_rValidN));
-  assign walkOut_payload_x0 = (io_o_rValidN ? walker_io_o_payload_x0 : io_o_rData_x0);
-  assign walkOut_payload_x1 = (io_o_rValidN ? walker_io_o_payload_x1 : io_o_rData_x1);
-  assign walkOut_payload_y = (io_o_rValidN ? walker_io_o_payload_y : io_o_rData_y);
+  assign io_o_map_valid = walker_io_o_valid;
+  assign io_o_map_payload_w_x0 = walker_io_o_payload_x0;
+  assign io_o_map_payload_w_x1 = walker_io_o_payload_x1;
+  assign io_o_map_payload_w_y = walker_io_o_payload_y;
+  assign io_o_map_payload_ox = ($signed(_zz_io_o_map_payload_ox) - $signed(_zz_io_o_map_payload_ox_2));
+  assign io_o_map_payload_oy = ($signed(_zz_io_o_map_payload_oy) - $signed(_zz_io_o_map_payload_oy_2));
+  assign io_o_map_ready = io_o_map_rValidN;
+  assign walkOut_valid = (io_o_map_valid || (! io_o_map_rValidN));
+  assign walkOut_payload_w_x0 = (io_o_map_rValidN ? io_o_map_payload_w_x0 : io_o_map_rData_w_x0);
+  assign walkOut_payload_w_x1 = (io_o_map_rValidN ? io_o_map_payload_w_x1 : io_o_map_rData_w_x1);
+  assign walkOut_payload_w_y = (io_o_map_rValidN ? io_o_map_payload_w_y : io_o_map_rData_w_y);
+  assign walkOut_payload_ox = (io_o_map_rValidN ? io_o_map_payload_ox : io_o_map_rData_ox);
+  assign walkOut_payload_oy = (io_o_map_rValidN ? io_o_map_payload_oy : io_o_map_rData_oy);
   assign walkOut_ready = spanParams_io_i_ready;
   assign walker_io_drained = ((spanParams_io_idle && (! walker_io_o_valid)) && (! walkOut_valid));
+  assign spanQ_io_push_valid = (spanParams_io_o_valid && spanRoom);
   always @(*) begin
     spanQ_io_pop_ready = spans_ready;
-    if(when_Stream_l477_1) begin
+    if(when_Stream_l477) begin
       spanQ_io_pop_ready = 1'b1;
     end
   end
 
-  assign when_Stream_l477_1 = (! spans_valid);
+  assign when_Stream_l477 = (! spans_valid);
   assign spans_valid = io_pop_rValid;
   assign spans_payload_x0 = io_pop_rData_x0;
   assign spans_payload_x1 = io_pop_rData_x1;
@@ -1128,25 +1160,25 @@ module hng64_raster (
   assign spans_payload_dx_v_4 = io_pop_rData_dx_v_4;
   assign spans_payload_attr = io_pop_rData_attr;
   assign spans_ready = split_io_i_ready;
-  assign skid0_valid = (pixels_io_o_valid || (! io_o_rValidN_1));
-  assign skid0_payload_0_x = (io_o_rValidN_1 ? pixels_io_o_payload_0_x : io_o_rData_0_x);
-  assign skid0_payload_0_y = (io_o_rValidN_1 ? pixels_io_o_payload_0_y : io_o_rData_0_y);
-  assign skid0_payload_0_p_v_0 = (io_o_rValidN_1 ? pixels_io_o_payload_0_p_v_0 : io_o_rData_0_p_v_0);
-  assign skid0_payload_0_p_v_1 = (io_o_rValidN_1 ? pixels_io_o_payload_0_p_v_1 : io_o_rData_0_p_v_1);
-  assign skid0_payload_0_p_v_2 = (io_o_rValidN_1 ? pixels_io_o_payload_0_p_v_2 : io_o_rData_0_p_v_2);
-  assign skid0_payload_0_p_v_3 = (io_o_rValidN_1 ? pixels_io_o_payload_0_p_v_3 : io_o_rData_0_p_v_3);
-  assign skid0_payload_0_p_v_4 = (io_o_rValidN_1 ? pixels_io_o_payload_0_p_v_4 : io_o_rData_0_p_v_4);
-  assign skid0_payload_0_attr = (io_o_rValidN_1 ? pixels_io_o_payload_0_attr : io_o_rData_0_attr);
-  assign skid0_payload_0_ok = (io_o_rValidN_1 ? pixels_io_o_payload_0_ok : io_o_rData_0_ok);
-  assign skid0_payload_1_x = (io_o_rValidN_1 ? pixels_io_o_payload_1_x : io_o_rData_1_x);
-  assign skid0_payload_1_y = (io_o_rValidN_1 ? pixels_io_o_payload_1_y : io_o_rData_1_y);
-  assign skid0_payload_1_p_v_0 = (io_o_rValidN_1 ? pixels_io_o_payload_1_p_v_0 : io_o_rData_1_p_v_0);
-  assign skid0_payload_1_p_v_1 = (io_o_rValidN_1 ? pixels_io_o_payload_1_p_v_1 : io_o_rData_1_p_v_1);
-  assign skid0_payload_1_p_v_2 = (io_o_rValidN_1 ? pixels_io_o_payload_1_p_v_2 : io_o_rData_1_p_v_2);
-  assign skid0_payload_1_p_v_3 = (io_o_rValidN_1 ? pixels_io_o_payload_1_p_v_3 : io_o_rData_1_p_v_3);
-  assign skid0_payload_1_p_v_4 = (io_o_rValidN_1 ? pixels_io_o_payload_1_p_v_4 : io_o_rData_1_p_v_4);
-  assign skid0_payload_1_attr = (io_o_rValidN_1 ? pixels_io_o_payload_1_attr : io_o_rData_1_attr);
-  assign skid0_payload_1_ok = (io_o_rValidN_1 ? pixels_io_o_payload_1_ok : io_o_rData_1_ok);
+  assign skid0_valid = (pixels_io_o_valid || (! io_o_rValidN));
+  assign skid0_payload_0_x = (io_o_rValidN ? pixels_io_o_payload_0_x : io_o_rData_0_x);
+  assign skid0_payload_0_y = (io_o_rValidN ? pixels_io_o_payload_0_y : io_o_rData_0_y);
+  assign skid0_payload_0_p_v_0 = (io_o_rValidN ? pixels_io_o_payload_0_p_v_0 : io_o_rData_0_p_v_0);
+  assign skid0_payload_0_p_v_1 = (io_o_rValidN ? pixels_io_o_payload_0_p_v_1 : io_o_rData_0_p_v_1);
+  assign skid0_payload_0_p_v_2 = (io_o_rValidN ? pixels_io_o_payload_0_p_v_2 : io_o_rData_0_p_v_2);
+  assign skid0_payload_0_p_v_3 = (io_o_rValidN ? pixels_io_o_payload_0_p_v_3 : io_o_rData_0_p_v_3);
+  assign skid0_payload_0_p_v_4 = (io_o_rValidN ? pixels_io_o_payload_0_p_v_4 : io_o_rData_0_p_v_4);
+  assign skid0_payload_0_attr = (io_o_rValidN ? pixels_io_o_payload_0_attr : io_o_rData_0_attr);
+  assign skid0_payload_0_ok = (io_o_rValidN ? pixels_io_o_payload_0_ok : io_o_rData_0_ok);
+  assign skid0_payload_1_x = (io_o_rValidN ? pixels_io_o_payload_1_x : io_o_rData_1_x);
+  assign skid0_payload_1_y = (io_o_rValidN ? pixels_io_o_payload_1_y : io_o_rData_1_y);
+  assign skid0_payload_1_p_v_0 = (io_o_rValidN ? pixels_io_o_payload_1_p_v_0 : io_o_rData_1_p_v_0);
+  assign skid0_payload_1_p_v_1 = (io_o_rValidN ? pixels_io_o_payload_1_p_v_1 : io_o_rData_1_p_v_1);
+  assign skid0_payload_1_p_v_2 = (io_o_rValidN ? pixels_io_o_payload_1_p_v_2 : io_o_rData_1_p_v_2);
+  assign skid0_payload_1_p_v_3 = (io_o_rValidN ? pixels_io_o_payload_1_p_v_3 : io_o_rData_1_p_v_3);
+  assign skid0_payload_1_p_v_4 = (io_o_rValidN ? pixels_io_o_payload_1_p_v_4 : io_o_rData_1_p_v_4);
+  assign skid0_payload_1_attr = (io_o_rValidN ? pixels_io_o_payload_1_attr : io_o_rData_1_attr);
+  assign skid0_payload_1_ok = (io_o_rValidN ? pixels_io_o_payload_1_ok : io_o_rData_1_ok);
   assign skid0_ready = pixUnit_0_io_i_ready;
   assign pair_valid = pixUnit_0_io_o_valid;
   assign pair_payload_0_f_x = pixUnit_0_io_o_payload_f_x;
@@ -1196,22 +1228,22 @@ module hng64_raster (
   assign pair_s2mPipe_payload_1_f_pal = (pair_rValidN ? pair_payload_1_f_pal : pair_rData_1_f_pal);
   assign pair_s2mPipe_payload_1_ok = (pair_rValidN ? pair_payload_1_ok : pair_rData_1_ok);
   assign pair_s2mPipe_ready = holes_io_i_ready;
-  assign skid1_valid = (holes_io_o_valid || (! io_o_rValidN_2));
-  assign skid1_payload_f_x = (io_o_rValidN_2 ? holes_io_o_payload_f_x : io_o_rData_f_x);
-  assign skid1_payload_f_y = (io_o_rValidN_2 ? holes_io_o_payload_f_y : io_o_rData_f_y);
-  assign skid1_payload_f_z = (io_o_rValidN_2 ? holes_io_o_payload_f_z : io_o_rData_f_z);
-  assign skid1_payload_f_addr = (io_o_rValidN_2 ? holes_io_o_payload_f_addr : io_o_rData_f_addr);
-  assign skid1_payload_f_nib = (io_o_rValidN_2 ? holes_io_o_payload_f_nib : io_o_rData_f_nib);
-  assign skid1_payload_f_light = (io_o_rValidN_2 ? holes_io_o_payload_f_light : io_o_rData_f_light);
-  assign skid1_payload_f_flat = (io_o_rValidN_2 ? holes_io_o_payload_f_flat : io_o_rData_f_flat);
-  assign skid1_payload_f_blend = (io_o_rValidN_2 ? holes_io_o_payload_f_blend : io_o_rData_f_blend);
-  assign skid1_payload_f_tex4bpp = (io_o_rValidN_2 ? holes_io_o_payload_f_tex4bpp : io_o_rData_f_tex4bpp);
-  assign skid1_payload_f_pal = (io_o_rValidN_2 ? holes_io_o_payload_f_pal : io_o_rData_f_pal);
-  assign skid1_payload_two = (io_o_rValidN_2 ? holes_io_o_payload_two : io_o_rData_two);
-  assign skid1_payload_z1 = (io_o_rValidN_2 ? holes_io_o_payload_z1 : io_o_rData_z1);
-  assign skid1_payload_light1 = (io_o_rValidN_2 ? holes_io_o_payload_light1 : io_o_rData_light1);
-  assign skid1_payload_nib1 = (io_o_rValidN_2 ? holes_io_o_payload_nib1 : io_o_rData_nib1);
-  assign skid1_payload_off1 = (io_o_rValidN_2 ? holes_io_o_payload_off1 : io_o_rData_off1);
+  assign skid1_valid = (holes_io_o_valid || (! io_o_rValidN_1));
+  assign skid1_payload_f_x = (io_o_rValidN_1 ? holes_io_o_payload_f_x : io_o_rData_f_x);
+  assign skid1_payload_f_y = (io_o_rValidN_1 ? holes_io_o_payload_f_y : io_o_rData_f_y);
+  assign skid1_payload_f_z = (io_o_rValidN_1 ? holes_io_o_payload_f_z : io_o_rData_f_z);
+  assign skid1_payload_f_addr = (io_o_rValidN_1 ? holes_io_o_payload_f_addr : io_o_rData_f_addr);
+  assign skid1_payload_f_nib = (io_o_rValidN_1 ? holes_io_o_payload_f_nib : io_o_rData_f_nib);
+  assign skid1_payload_f_light = (io_o_rValidN_1 ? holes_io_o_payload_f_light : io_o_rData_f_light);
+  assign skid1_payload_f_flat = (io_o_rValidN_1 ? holes_io_o_payload_f_flat : io_o_rData_f_flat);
+  assign skid1_payload_f_blend = (io_o_rValidN_1 ? holes_io_o_payload_f_blend : io_o_rData_f_blend);
+  assign skid1_payload_f_tex4bpp = (io_o_rValidN_1 ? holes_io_o_payload_f_tex4bpp : io_o_rData_f_tex4bpp);
+  assign skid1_payload_f_pal = (io_o_rValidN_1 ? holes_io_o_payload_f_pal : io_o_rData_f_pal);
+  assign skid1_payload_two = (io_o_rValidN_1 ? holes_io_o_payload_two : io_o_rData_two);
+  assign skid1_payload_z1 = (io_o_rValidN_1 ? holes_io_o_payload_z1 : io_o_rData_z1);
+  assign skid1_payload_light1 = (io_o_rValidN_1 ? holes_io_o_payload_light1 : io_o_rData_light1);
+  assign skid1_payload_nib1 = (io_o_rValidN_1 ? holes_io_o_payload_nib1 : io_o_rData_nib1);
+  assign skid1_payload_off1 = (io_o_rValidN_1 ? holes_io_o_payload_off1 : io_o_rData_off1);
   assign skid1_ready = texCache_io_i_ready;
   assign io_blockDone = texBlock_io_done;
   assign streamMux_io_select = texBlock_io_busy;
@@ -1219,18 +1251,18 @@ module hng64_raster (
   assign io_texRd_payload = streamMux_io_output_payload;
   assign texCache_io_rdData_valid = (io_texData_valid && (! texBlock_io_busy));
   assign texBlock_io_rdData_valid = (io_texData_valid && texBlock_io_busy);
-  assign skid2_valid = (texCache_io_o_valid || (! io_o_rValidN_3));
-  assign skid2_payload_f_x = (io_o_rValidN_3 ? texCache_io_o_payload_f_x : io_o_rData_f_x_1);
-  assign skid2_payload_f_y = (io_o_rValidN_3 ? texCache_io_o_payload_f_y : io_o_rData_f_y_1);
-  assign skid2_payload_f_z = (io_o_rValidN_3 ? texCache_io_o_payload_f_z : io_o_rData_f_z_1);
-  assign skid2_payload_f_addr = (io_o_rValidN_3 ? texCache_io_o_payload_f_addr : io_o_rData_f_addr_1);
-  assign skid2_payload_f_nib = (io_o_rValidN_3 ? texCache_io_o_payload_f_nib : io_o_rData_f_nib_1);
-  assign skid2_payload_f_light = (io_o_rValidN_3 ? texCache_io_o_payload_f_light : io_o_rData_f_light_1);
-  assign skid2_payload_f_flat = (io_o_rValidN_3 ? texCache_io_o_payload_f_flat : io_o_rData_f_flat_1);
-  assign skid2_payload_f_blend = (io_o_rValidN_3 ? texCache_io_o_payload_f_blend : io_o_rData_f_blend_1);
-  assign skid2_payload_f_tex4bpp = (io_o_rValidN_3 ? texCache_io_o_payload_f_tex4bpp : io_o_rData_f_tex4bpp_1);
-  assign skid2_payload_f_pal = (io_o_rValidN_3 ? texCache_io_o_payload_f_pal : io_o_rData_f_pal_1);
-  assign skid2_payload_texel = (io_o_rValidN_3 ? texCache_io_o_payload_texel : io_o_rData_texel);
+  assign skid2_valid = (texCache_io_o_valid || (! io_o_rValidN_2));
+  assign skid2_payload_f_x = (io_o_rValidN_2 ? texCache_io_o_payload_f_x : io_o_rData_f_x_1);
+  assign skid2_payload_f_y = (io_o_rValidN_2 ? texCache_io_o_payload_f_y : io_o_rData_f_y_1);
+  assign skid2_payload_f_z = (io_o_rValidN_2 ? texCache_io_o_payload_f_z : io_o_rData_f_z_1);
+  assign skid2_payload_f_addr = (io_o_rValidN_2 ? texCache_io_o_payload_f_addr : io_o_rData_f_addr_1);
+  assign skid2_payload_f_nib = (io_o_rValidN_2 ? texCache_io_o_payload_f_nib : io_o_rData_f_nib_1);
+  assign skid2_payload_f_light = (io_o_rValidN_2 ? texCache_io_o_payload_f_light : io_o_rData_f_light_1);
+  assign skid2_payload_f_flat = (io_o_rValidN_2 ? texCache_io_o_payload_f_flat : io_o_rData_f_flat_1);
+  assign skid2_payload_f_blend = (io_o_rValidN_2 ? texCache_io_o_payload_f_blend : io_o_rData_f_blend_1);
+  assign skid2_payload_f_tex4bpp = (io_o_rValidN_2 ? texCache_io_o_payload_f_tex4bpp : io_o_rData_f_tex4bpp_1);
+  assign skid2_payload_f_pal = (io_o_rValidN_2 ? texCache_io_o_payload_f_pal : io_o_rData_f_pal_1);
+  assign skid2_payload_texel = (io_o_rValidN_2 ? texCache_io_o_payload_texel : io_o_rData_texel);
   assign skid2_ready = renderBuf_io_i_ready;
   assign io_depthRd_valid = renderBuf_io_rdAddr_valid;
   assign io_depthRd_payload = renderBuf_io_rdAddr_payload;
@@ -1241,34 +1273,49 @@ module hng64_raster (
   assign io_wr_payload_be = streamMux_1_io_output_payload_be;
   assign io_urgent = renderBuf_io_urgent;
   assign io_done = renderBuf_io_done;
-  assign io_busy = ((((((((((((((_zz_io_busy || walker_io_busy) || walkOut_valid) || (! spanParams_io_idle)) || (spanQ_io_occupancy != 9'h0)) || spans_valid) || split_io_busy) || pixels_io_busy) || skid0_valid) || pixUnit_0_io_busy) || pair_s2mPipe_valid) || holes_io_busy) || skid1_valid) || texCache_io_busy) || skid2_valid);
+  assign io_busy = ((busyA || busyB) || busyC);
   always @(posedge clk) begin
     if(reset) begin
       io_tri_rValid <= 1'b0;
-      io_o_rValidN <= 1'b1;
+      io_o_map_rValidN <= 1'b1;
+      spanRoom <= 1'b0;
       io_pop_rValid <= 1'b0;
-      io_o_rValidN_1 <= 1'b1;
+      io_o_rValidN <= 1'b1;
       pair_rValidN <= 1'b1;
+      io_o_rValidN_1 <= 1'b1;
       io_o_rValidN_2 <= 1'b1;
-      io_o_rValidN_3 <= 1'b1;
     end else begin
-      if(io_tri_ready) begin
-        io_tri_rValid <= io_tri_valid;
+      if(io_tri_valid) begin
+        io_tri_rValid <= 1'b1;
       end
-      if(walker_io_o_valid) begin
-        io_o_rValidN <= 1'b0;
+      if(triIn_fire) begin
+        io_tri_rValid <= 1'b0;
+      end
+      if(io_o_map_valid) begin
+        io_o_map_rValidN <= 1'b0;
       end
       if(walkOut_ready) begin
-        io_o_rValidN <= 1'b1;
+        io_o_map_rValidN <= 1'b1;
       end
+      spanRoom <= (9'h002 < spanQ_io_availability);
+      `ifndef SYNTHESIS
+        `ifdef FORMAL
+          assert((! (spanQ_io_push_valid && (! spanQ_io_push_ready)))); // Raster.scala:L131
+        `else
+          if(!(! (spanQ_io_push_valid && (! spanQ_io_push_ready)))) begin
+            $display("FAILURE Raster: the span queue is full"); // Raster.scala:L131
+            $finish;
+          end
+        `endif
+      `endif
       if(spanQ_io_pop_ready) begin
         io_pop_rValid <= spanQ_io_pop_valid;
       end
       if(pixels_io_o_valid) begin
-        io_o_rValidN_1 <= 1'b0;
+        io_o_rValidN <= 1'b0;
       end
       if(skid0_ready) begin
-        io_o_rValidN_1 <= 1'b1;
+        io_o_rValidN <= 1'b1;
       end
       if(pair_valid) begin
         pair_rValidN <= 1'b0;
@@ -1277,16 +1324,16 @@ module hng64_raster (
         pair_rValidN <= 1'b1;
       end
       if(holes_io_o_valid) begin
-        io_o_rValidN_2 <= 1'b0;
+        io_o_rValidN_1 <= 1'b0;
       end
       if(skid1_ready) begin
-        io_o_rValidN_2 <= 1'b1;
+        io_o_rValidN_1 <= 1'b1;
       end
       if(texCache_io_o_valid) begin
-        io_o_rValidN_3 <= 1'b0;
+        io_o_rValidN_2 <= 1'b0;
       end
       if(skid2_ready) begin
-        io_o_rValidN_3 <= 1'b1;
+        io_o_rValidN_2 <= 1'b1;
       end
     end
   end
@@ -1317,10 +1364,12 @@ module hng64_raster (
       io_tri_rData_dy_v_4 <= io_tri_payload_dy_v_4;
       io_tri_rData_attr <= io_tri_payload_attr;
     end
-    if(io_o_rValidN) begin
-      io_o_rData_x0 <= walker_io_o_payload_x0;
-      io_o_rData_x1 <= walker_io_o_payload_x1;
-      io_o_rData_y <= walker_io_o_payload_y;
+    if(io_o_map_ready) begin
+      io_o_map_rData_w_x0 <= io_o_map_payload_w_x0;
+      io_o_map_rData_w_x1 <= io_o_map_payload_w_x1;
+      io_o_map_rData_w_y <= io_o_map_payload_w_y;
+      io_o_map_rData_ox <= io_o_map_payload_ox;
+      io_o_map_rData_oy <= io_o_map_payload_oy;
     end
     if(spanQ_io_pop_ready) begin
       io_pop_rData_x0 <= spanQ_io_pop_payload_x0;
@@ -1338,7 +1387,7 @@ module hng64_raster (
       io_pop_rData_dx_v_4 <= spanQ_io_pop_payload_dx_v_4;
       io_pop_rData_attr <= spanQ_io_pop_payload_attr;
     end
-    if(io_o_rValidN_1) begin
+    if(io_o_rValidN) begin
       io_o_rData_0_x <= pixels_io_o_payload_0_x;
       io_o_rData_0_y <= pixels_io_o_payload_0_y;
       io_o_rData_0_p_v_0 <= pixels_io_o_payload_0_p_v_0;
@@ -1382,7 +1431,7 @@ module hng64_raster (
       pair_rData_1_f_pal <= pair_payload_1_f_pal;
       pair_rData_1_ok <= pair_payload_1_ok;
     end
-    if(io_o_rValidN_2) begin
+    if(io_o_rValidN_1) begin
       io_o_rData_f_x <= holes_io_o_payload_f_x;
       io_o_rData_f_y <= holes_io_o_payload_f_y;
       io_o_rData_f_z <= holes_io_o_payload_f_z;
@@ -1399,7 +1448,7 @@ module hng64_raster (
       io_o_rData_nib1 <= holes_io_o_payload_nib1;
       io_o_rData_off1 <= holes_io_o_payload_off1;
     end
-    if(io_o_rValidN_3) begin
+    if(io_o_rValidN_2) begin
       io_o_rData_f_x_1 <= texCache_io_o_payload_f_x;
       io_o_rData_f_y_1 <= texCache_io_o_payload_f_y;
       io_o_rData_f_z_1 <= texCache_io_o_payload_f_z;
@@ -1412,6 +1461,9 @@ module hng64_raster (
       io_o_rData_f_pal_1 <= texCache_io_o_payload_f_pal;
       io_o_rData_texel <= texCache_io_o_payload_texel;
     end
+    busyA <= (((((io_tri_valid || triIn_valid) || setup_io_o_valid) || walker_io_busy) || walkOut_valid) || (! spanParams_io_idle));
+    busyB <= ((((((spanQ_io_occupancy != 9'h0) || spans_valid) || split_io_busy) || pixels_io_busy) || skid0_valid) || pixUnit_0_io_busy);
+    busyC <= ((((pair_s2mPipe_valid || holes_io_busy) || skid1_valid) || texCache_io_busy) || skid2_valid);
   end
 
 
@@ -1792,10 +1844,12 @@ endmodule
 
 module hng64_raster_SpanParams (
   input  wire          io_i_valid,
-  output wire          io_i_ready,
-  input  wire [8:0]    io_i_payload_x0,
-  input  wire [8:0]    io_i_payload_x1,
-  input  wire [8:0]    io_i_payload_y,
+  output reg           io_i_ready,
+  input  wire [8:0]    io_i_payload_w_x0,
+  input  wire [8:0]    io_i_payload_w_x1,
+  input  wire [8:0]    io_i_payload_w_y,
+  input  wire [13:0]   io_i_payload_ox,
+  input  wire [13:0]   io_i_payload_oy,
   input  wire [12:0]   io_tri_x0,
   input  wire [12:0]   io_tri_x1,
   input  wire [12:0]   io_tri_y0,
@@ -1846,12 +1900,6 @@ module hng64_raster_SpanParams (
   input  wire          reset
 );
 
-  wire       [13:0]   _zz_io_i_map_payload_ox;
-  wire       [13:0]   _zz_io_i_map_payload_ox_1;
-  wire       [13:0]   _zz_io_i_map_payload_ox_2;
-  wire       [13:0]   _zz_io_i_map_payload_oy;
-  wire       [13:0]   _zz_io_i_map_payload_oy_1;
-  wire       [13:0]   _zz_io_i_map_payload_oy_2;
   wire       [43:0]   _zz_a_map_payload_px_v_0;
   wire       [47:0]   _zz_a_map_payload_px_v_1;
   wire       [37:0]   _zz_a_map_payload_px_v_2;
@@ -1867,13 +1915,6 @@ module hng64_raster_SpanParams (
   wire       [23:0]   _zz_b_map_payload_p_v_2;
   wire       [31:0]   _zz_b_map_payload_p_v_3;
   wire       [31:0]   _zz_b_map_payload_p_v_4;
-  wire                io_i_map_valid;
-  reg                 io_i_map_ready;
-  wire       [8:0]    io_i_map_payload_w_x0;
-  wire       [8:0]    io_i_map_payload_w_x1;
-  wire       [8:0]    io_i_map_payload_w_y;
-  wire       [13:0]   io_i_map_payload_ox;
-  wire       [13:0]   io_i_map_payload_oy;
   wire                a_valid;
   wire                a_ready;
   wire       [8:0]    a_payload_w_x0;
@@ -1881,12 +1922,12 @@ module hng64_raster_SpanParams (
   wire       [8:0]    a_payload_w_y;
   wire       [13:0]   a_payload_ox;
   wire       [13:0]   a_payload_oy;
-  reg                 io_i_map_rValid;
-  reg        [8:0]    io_i_map_rData_w_x0;
-  reg        [8:0]    io_i_map_rData_w_x1;
-  reg        [8:0]    io_i_map_rData_w_y;
-  reg        [13:0]   io_i_map_rData_ox;
-  reg        [13:0]   io_i_map_rData_oy;
+  reg                 io_i_rValid;
+  reg        [8:0]    io_i_rData_w_x0;
+  reg        [8:0]    io_i_rData_w_x1;
+  reg        [8:0]    io_i_rData_w_y;
+  reg        [13:0]   io_i_rData_ox;
+  reg        [13:0]   io_i_rData_oy;
   wire                when_Stream_l477;
   wire                a_map_valid;
   reg                 a_map_ready;
@@ -1982,12 +2023,6 @@ module hng64_raster_SpanParams (
   reg        [66:0]   b_map_rData_attr;
   wire                when_Stream_l477_2;
 
-  assign _zz_io_i_map_payload_ox = _zz_io_i_map_payload_ox_1;
-  assign _zz_io_i_map_payload_ox_1 = {5'd0, io_i_payload_x0};
-  assign _zz_io_i_map_payload_ox_2 = {{1{io_tri_x0[12]}}, io_tri_x0};
-  assign _zz_io_i_map_payload_oy = _zz_io_i_map_payload_oy_1;
-  assign _zz_io_i_map_payload_oy_1 = {5'd0, io_i_payload_y};
-  assign _zz_io_i_map_payload_oy_2 = {{1{io_tri_y0[12]}}, io_tri_y0};
   assign _zz_a_map_payload_px_v_0 = ($signed(a_payload_ox) * $signed(io_tri_dx_v_0));
   assign _zz_a_map_payload_px_v_1 = ($signed(a_payload_ox) * $signed(io_tri_dx_v_1));
   assign _zz_a_map_payload_px_v_2 = ($signed(a_payload_ox) * $signed(io_tri_dx_v_2));
@@ -2003,27 +2038,20 @@ module hng64_raster_SpanParams (
   assign _zz_b_map_payload_p_v_2 = ($signed(io_tri_p_v_2) + $signed(b_payload_px_v_2));
   assign _zz_b_map_payload_p_v_3 = ($signed(io_tri_p_v_3) + $signed(b_payload_px_v_3));
   assign _zz_b_map_payload_p_v_4 = ($signed(io_tri_p_v_4) + $signed(b_payload_px_v_4));
-  assign io_i_map_valid = io_i_valid;
-  assign io_i_ready = io_i_map_ready;
-  assign io_i_map_payload_w_x0 = io_i_payload_x0;
-  assign io_i_map_payload_w_x1 = io_i_payload_x1;
-  assign io_i_map_payload_w_y = io_i_payload_y;
-  assign io_i_map_payload_ox = ($signed(_zz_io_i_map_payload_ox) - $signed(_zz_io_i_map_payload_ox_2));
-  assign io_i_map_payload_oy = ($signed(_zz_io_i_map_payload_oy) - $signed(_zz_io_i_map_payload_oy_2));
   always @(*) begin
-    io_i_map_ready = a_ready;
+    io_i_ready = a_ready;
     if(when_Stream_l477) begin
-      io_i_map_ready = 1'b1;
+      io_i_ready = 1'b1;
     end
   end
 
   assign when_Stream_l477 = (! a_valid);
-  assign a_valid = io_i_map_rValid;
-  assign a_payload_w_x0 = io_i_map_rData_w_x0;
-  assign a_payload_w_x1 = io_i_map_rData_w_x1;
-  assign a_payload_w_y = io_i_map_rData_w_y;
-  assign a_payload_ox = io_i_map_rData_ox;
-  assign a_payload_oy = io_i_map_rData_oy;
+  assign a_valid = io_i_rValid;
+  assign a_payload_w_x0 = io_i_rData_w_x0;
+  assign a_payload_w_x1 = io_i_rData_w_x1;
+  assign a_payload_w_y = io_i_rData_w_y;
+  assign a_payload_ox = io_i_rData_ox;
+  assign a_payload_oy = io_i_rData_oy;
   assign a_map_valid = a_valid;
   assign a_ready = a_map_ready;
   assign a_map_payload_w_x0 = a_payload_w_x0;
@@ -2119,12 +2147,12 @@ module hng64_raster_SpanParams (
   assign io_idle = (((! a_valid) && (! b_valid)) && (! f_valid));
   always @(posedge clk) begin
     if(reset) begin
-      io_i_map_rValid <= 1'b0;
+      io_i_rValid <= 1'b0;
       a_map_rValid <= 1'b0;
       b_map_rValid <= 1'b0;
     end else begin
-      if(io_i_map_ready) begin
-        io_i_map_rValid <= io_i_map_valid;
+      if(io_i_ready) begin
+        io_i_rValid <= io_i_valid;
       end
       if(a_map_ready) begin
         a_map_rValid <= a_map_valid;
@@ -2136,12 +2164,12 @@ module hng64_raster_SpanParams (
   end
 
   always @(posedge clk) begin
-    if(io_i_map_ready) begin
-      io_i_map_rData_w_x0 <= io_i_map_payload_w_x0;
-      io_i_map_rData_w_x1 <= io_i_map_payload_w_x1;
-      io_i_map_rData_w_y <= io_i_map_payload_w_y;
-      io_i_map_rData_ox <= io_i_map_payload_ox;
-      io_i_map_rData_oy <= io_i_map_payload_oy;
+    if(io_i_ready) begin
+      io_i_rData_w_x0 <= io_i_payload_w_x0;
+      io_i_rData_w_x1 <= io_i_payload_w_x1;
+      io_i_rData_w_y <= io_i_payload_w_y;
+      io_i_rData_ox <= io_i_payload_ox;
+      io_i_rData_oy <= io_i_payload_oy;
     end
     if(a_map_ready) begin
       a_map_rData_w_x0 <= a_map_payload_w_x0;
@@ -2606,23 +2634,36 @@ module hng64_raster_RenderBuf (
   wire       [7:0]    _zz_stale;
   wire       [27:0]   _zz_clearW_payload_b_addr;
   wire       [19:0]   _zz_clearW_payload_b_addr_1;
-  wire       [23:0]   _zz_io_i_map_payload_z_1;
-  wire       [25:0]   _zz_io_i_map_payload_z_2;
-  wire       [10:0]   _zz_io_i_map_payload_colour;
-  wire       [15:0]   _zz_io_i_map_payload_colour_1;
-  wire       [15:0]   _zz_io_i_map_payload_colour_2;
-  wire       [7:0]    _zz_io_i_map_payload_colour_3;
-  wire       [7:0]    _zz_io_i_map_payload_colour_4;
-  wire       [3:0]    _zz_io_i_map_payload_colour_5;
-  reg                 _zz_hitW_0;
-  wire       [3:0]    _zz_hitW_0_1;
-  reg        [10:0]   _zz_hitW_0_2;
-  wire       [3:0]    _zz_hitW_0_3;
-  reg                 _zz_hitW_1;
-  wire       [3:0]    _zz_hitW_1_1;
-  reg        [10:0]   _zz_hitW_1_2;
-  wire       [3:0]    _zz_hitW_1_3;
-  reg                 _zz__zz_way;
+  wire       [23:0]   _zz_pin_payload_z_1;
+  wire       [25:0]   _zz_pin_payload_z_2;
+  wire       [10:0]   _zz_pin_payload_colour;
+  wire       [15:0]   _zz_pin_payload_colour_1;
+  wire       [15:0]   _zz_pin_payload_colour_2;
+  wire       [7:0]    _zz_pin_payload_colour_3;
+  wire       [7:0]    _zz_pin_payload_colour_4;
+  wire       [3:0]    _zz_pin_payload_colour_5;
+  reg                 _zz_vicV;
+  wire       [0:0]    _zz_vicV_1;
+  reg        [10:0]   _zz_vicTag;
+  wire       [0:0]    _zz_vicTag_1;
+  reg                 _zz_setV_0_1;
+  wire       [3:0]    _zz_setV_0_2;
+  reg        [10:0]   _zz_setTag_0;
+  wire       [3:0]    _zz_setTag_0_1;
+  reg                 _zz_setV_1_1;
+  wire       [3:0]    _zz_setV_1_2;
+  reg        [10:0]   _zz_setTag_1;
+  wire       [3:0]    _zz_setTag_1_1;
+  reg                 _zz_setLru_1;
+  reg                 _zz_140;
+  wire       [3:0]    _zz_141;
+  reg        [10:0]   _zz_142;
+  wire       [3:0]    _zz_143;
+  reg                 _zz_144;
+  wire       [3:0]    _zz_145;
+  reg        [10:0]   _zz_146;
+  wire       [3:0]    _zz_147;
+  reg                 _zz_148;
   wire                _zz_pendingHit;
   wire                _zz_pendingHit_1;
   wire                _zz_pendingHit_2;
@@ -2642,8 +2683,6 @@ module hng64_raster_RenderBuf (
   wire       [0:0]    _zz_free_1;
   wire       [6:0]    _zz_free_2;
   wire       [15:0]   _zz_free_ohFirst_masked;
-  reg                 _zz__zz_pVic_0;
-  reg        [10:0]   _zz__zz_pLine_0;
   wire       [4:0]    _zz_credits;
   wire       [4:0]    _zz_credits_1;
   wire       [0:0]    _zz_credits_2;
@@ -2753,22 +2792,12 @@ module hng64_raster_RenderBuf (
   wire       [27:0]   _zz_backW_payload_b_addr;
   wire       [19:0]   _zz_backW_payload_b_addr_1;
   reg        [63:0]   _zz_backW_payload_b_data;
-  reg                 _zz_sPassRd;
-  wire       [1:0]    _zz_sPassRd_1;
-  reg                 _zz_sPassRd_2;
-  wire       [1:0]    _zz_sPassRd_3;
-  reg                 _zz_sPassRd_4;
-  wire       [1:0]    _zz_sPassRd_5;
-  reg                 _zz_sPassRd_6;
-  wire       [1:0]    _zz_sPassRd_7;
-  reg                 _zz_sPassRd_8;
-  wire       [1:0]    _zz_sPassRd_9;
-  reg                 _zz_sPassRd_10;
-  wire       [1:0]    _zz_sPassRd_11;
-  reg                 _zz_sPassRd_12;
-  wire       [1:0]    _zz_sPassRd_13;
-  reg                 _zz_sPassRd_14;
-  wire       [1:0]    _zz_sPassRd_15;
+  wire       [7:0]    _zz_sPassBy;
+  wire       [23:0]   _zz_sPassBy_1;
+  wire       [7:0]    _zz_sPassBy_2;
+  wire       [23:0]   _zz_sPassBy_3;
+  wire       [7:0]    _zz_sPassBy_4;
+  wire       [23:0]   _zz_sPassBy_5;
   wire       [2:0]    _zz_banks_0_0_port_1;
   wire       [31:0]   _zz_banks_0_0_port_2;
   wire                _zz_banks_0_0_port_3;
@@ -2871,13 +2900,14 @@ module hng64_raster_RenderBuf (
   reg        [63:0]   _zz_colourW_payload_b_data;
   reg        [7:0]    _zz_colourW_payload_b_be;
   wire       [13:0]   _zz_sLineNext;
+  wire       [17:0]   _zz__zz_cDiff;
   wire                _zz_pipeEmpty;
   wire                _zz_pipeEmpty_1;
   wire       [5:0]    _zz_pipeEmpty_2;
-  reg                 _zz_when_RenderBuf_l596;
-  wire       [3:0]    _zz_when_RenderBuf_l596_1;
-  reg        [7:0]    _zz_when_RenderBuf_l596_2;
-  wire       [3:0]    _zz_when_RenderBuf_l596_3;
+  reg                 _zz_when_RenderBuf_l665;
+  wire       [3:0]    _zz_when_RenderBuf_l665_1;
+  reg        [7:0]    _zz_when_RenderBuf_l665_2;
+  wire       [3:0]    _zz_when_RenderBuf_l665_3;
   reg        [31:0]   _zz_vBuf_0_4;
   reg        [31:0]   _zz_vBuf_0_5;
   reg        [31:0]   _zz_vBuf_1_2;
@@ -2894,10 +2924,9 @@ module hng64_raster_RenderBuf (
   reg        [31:0]   _zz_vBuf_6_3;
   reg        [31:0]   _zz_vBuf_7_2;
   reg        [31:0]   _zz_vBuf_7_3;
-  reg        [10:0]   _zz_vAddr;
-  reg        [7:0]    _zz_vLeft_2;
-  wire       [2:0]    _zz_when_RenderBuf_l613;
-  wire       [7:0]    _zz_when_RenderBuf_l613_1;
+  reg        [10:0]   _zz_vAddr_1;
+  reg        [7:0]    _zz__zz_vLeft_1;
+  wire       [2:0]    _zz_when_RenderBuf_l683;
   reg        [2:0]    fs;
   reg        [7:0]    tag;
   reg                 full;
@@ -2966,32 +2995,24 @@ module hng64_raster_RenderBuf (
   wire                when_RenderBuf_l110;
   wire                clearW_fire;
   wire                when_RenderBuf_l117;
-  wire       [25:0]   _zz_io_i_map_payload_z;
-  wire                io_i_map_valid;
-  reg                 io_i_map_ready;
-  wire       [8:0]    io_i_map_payload_x;
-  wire       [8:0]    io_i_map_payload_y;
-  wire       [23:0]   io_i_map_payload_z;
-  wire       [15:0]   io_i_map_payload_colour;
-  wire                io_i_map_m2sPipe_valid;
-  wire                io_i_map_m2sPipe_ready;
-  wire       [8:0]    io_i_map_m2sPipe_payload_x;
-  wire       [8:0]    io_i_map_m2sPipe_payload_y;
-  wire       [23:0]   io_i_map_m2sPipe_payload_z;
-  wire       [15:0]   io_i_map_m2sPipe_payload_colour;
-  reg                 io_i_map_rValid;
-  reg        [8:0]    io_i_map_rData_x;
-  reg        [8:0]    io_i_map_rData_y;
-  reg        [23:0]   io_i_map_rData_z;
-  reg        [15:0]   io_i_map_rData_colour;
-  wire                when_Stream_l477_2;
-  wire                _zz_io_i_map_m2sPipe_ready;
+  wire       [25:0]   _zz_pin_payload_z;
+  wire                pin_valid;
+  wire                pin_ready;
+  wire       [8:0]    pin_payload_x;
+  wire       [8:0]    pin_payload_y;
+  wire       [23:0]   pin_payload_z;
+  wire       [15:0]   pin_payload_colour;
   wire                prep_valid;
   wire                prep_ready;
   wire       [8:0]    prep_payload_x;
   wire       [8:0]    prep_payload_y;
   wire       [23:0]   prep_payload_z;
   wire       [15:0]   prep_payload_colour;
+  reg                 pV;
+  reg        [8:0]    pD_x;
+  reg        [8:0]    pD_y;
+  reg        [23:0]   pD_z;
+  reg        [15:0]   pD_colour;
   reg                 tValid_0;
   reg                 tValid_1;
   reg                 tValid_2;
@@ -3084,13 +3105,25 @@ module hng64_raster_RenderBuf (
   wire       [13:0]   line;
   wire       [2:0]    set;
   wire       [10:0]   ltag;
+  reg                 setV_0;
+  reg                 setV_1;
+  reg        [10:0]   setTag_0;
+  reg        [10:0]   setTag_1;
+  reg                 setLru;
   wire                hitW_0;
   wire                hitW_1;
   wire                hit;
-  wire                _zz_way;
-  wire       [7:0]    _zz_1;
   wire       [0:0]    way;
   wire       [3:0]    slot;
+  wire                vicV;
+  wire       [10:0]   vicTag;
+  wire       [13:0]   nLine;
+  wire       [2:0]    nSet;
+  wire                prep_fire;
+  wire                _zz_setLru;
+  wire                _zz_setV_0;
+  wire                _zz_setV_1;
+  wire       [7:0]    _zz_1;
   wire                pendingHit;
   wire       [15:0]   free;
   wire       [15:0]   free_ohFirst_input;
@@ -3135,41 +3168,40 @@ module hng64_raster_RenderBuf (
   reg        [15:0]   fragIn_rData_f_colour;
   reg        [3:0]    fragIn_rData_slot;
   reg                 fragIn_rData_miss;
-  wire                when_Stream_l477_3;
+  wire                when_Stream_l477_2;
   wire                canGo;
   reg        [15:0]   used;
   wire       [3:0]    mSlot;
-  wire                prep_fire;
-  wire                _zz_pVic_0;
-  wire       [10:0]   _zz_pLine_0;
-  wire                when_RenderBuf_l188;
+  wire                when_RenderBuf_l228;
   reg                 consume;
   reg                 release_valid;
   reg        [3:0]    release_payload;
   wire                releaseWb_valid;
   wire       [3:0]    releaseWb_payload;
   wire                allocate;
-  wire                when_RenderBuf_l202;
-  wire                when_RenderBuf_l202_1;
-  wire                when_RenderBuf_l202_2;
-  wire                when_RenderBuf_l202_3;
-  wire                when_RenderBuf_l202_4;
-  wire                when_RenderBuf_l202_5;
-  wire                when_RenderBuf_l202_6;
-  wire                when_RenderBuf_l202_7;
-  wire                when_RenderBuf_l202_8;
-  wire                when_RenderBuf_l202_9;
-  wire                when_RenderBuf_l202_10;
-  wire                when_RenderBuf_l202_11;
-  wire                when_RenderBuf_l202_12;
-  wire                when_RenderBuf_l202_13;
-  wire                when_RenderBuf_l202_14;
-  wire                when_RenderBuf_l202_15;
+  wire                when_RenderBuf_l242;
+  wire                when_RenderBuf_l242_1;
+  wire                when_RenderBuf_l242_2;
+  wire                when_RenderBuf_l242_3;
+  wire                when_RenderBuf_l242_4;
+  wire                when_RenderBuf_l242_5;
+  wire                when_RenderBuf_l242_6;
+  wire                when_RenderBuf_l242_7;
+  wire                when_RenderBuf_l242_8;
+  wire                when_RenderBuf_l242_9;
+  wire                when_RenderBuf_l242_10;
+  wire                when_RenderBuf_l242_11;
+  wire                when_RenderBuf_l242_12;
+  wire                when_RenderBuf_l242_13;
+  wire                when_RenderBuf_l242_14;
+  wire                when_RenderBuf_l242_15;
   wire                _zz_lru_0;
-  wire                when_RenderBuf_l208;
+  wire                when_RenderBuf_l248;
   wire       [15:0]   _zz_2;
   wire       [15:0]   _zz_3;
   wire       [15:0]   _zz_4;
+  reg                 releaseQ_valid;
+  reg        [3:0]    releaseQ_payload;
   wire       [15:0]   _zz_5;
   wire       [15:0]   _zz_6;
   wire                looked_valid;
@@ -3177,7 +3209,7 @@ module hng64_raster_RenderBuf (
   wire       [13:0]   looked_payload;
   reg                 missQ_io_pop_rValid;
   reg        [13:0]   missQ_io_pop_rData;
-  wire                when_Stream_l477_4;
+  wire                when_Stream_l477_3;
   wire                missQ_io_pop_fire;
   wire                looked_map_valid;
   wire                looked_map_ready;
@@ -3197,7 +3229,7 @@ module hng64_raster_RenderBuf (
   reg                 looked_map_s2mPipe_rValid;
   reg        [13:0]   looked_map_s2mPipe_rData_line;
   reg                 looked_map_s2mPipe_rData_real;
-  wire                when_Stream_l477_5;
+  wire                when_Stream_l477_4;
   reg                 wrote_valid;
   wire       [13:0]   wrote_payload;
   reg        [63:0]   gather_0;
@@ -3228,6 +3260,20 @@ module hng64_raster_RenderBuf (
   reg        [7:0]    dirty_15;
   reg        [1:0]    hs;
   reg                 filled;
+  wire                recs_valid;
+  reg                 recs_ready;
+  wire       [3:0]    recs_payload_slot;
+  wire                recs_payload_victim;
+  wire       [13:0]   recs_payload_vLine;
+  wire       [3:0]    recs_payload_pend;
+  wire                recs_payload_safe;
+  reg                 fillRecs_io_pop_rValid;
+  reg        [3:0]    fillRecs_io_pop_rData_slot;
+  reg                 fillRecs_io_pop_rData_victim;
+  reg        [13:0]   fillRecs_io_pop_rData_vLine;
+  reg        [3:0]    fillRecs_io_pop_rData_pend;
+  reg                 fillRecs_io_pop_rData_safe;
+  wire                when_Stream_l477_5;
   reg        [63:0]   vBuf_0;
   reg        [63:0]   vBuf_1;
   reg        [63:0]   vBuf_2;
@@ -3238,6 +3284,7 @@ module hng64_raster_RenderBuf (
   reg        [63:0]   vBuf_7;
   reg        [15:0]   vNow;
   reg        [7:0]    vLeft;
+  reg                 vSome;
   reg        [13:0]   vAddr;
   reg        [3:0]    vPend;
   reg                 vRelease;
@@ -3322,9 +3369,9 @@ module hng64_raster_RenderBuf (
   wire                atHead;
   wire                mayFill;
   wire                go;
-  wire                when_RenderBuf_l318;
+  wire                when_RenderBuf_l371;
   wire       [1:0]    _zz_40;
-  wire                when_RenderBuf_l322;
+  wire                when_RenderBuf_l375;
   wire       [15:0]   _zz_41;
   wire       [7:0]    _zz_vLeft;
   wire                _zz_wrote_valid;
@@ -3345,7 +3392,7 @@ module hng64_raster_RenderBuf (
   wire       [31:0]   _zz_vBuf_6_1;
   wire       [31:0]   _zz_vBuf_7;
   wire       [31:0]   _zz_vBuf_7_1;
-  wire                when_RenderBuf_l333;
+  wire                when_RenderBuf_l387;
   reg                 farV;
   reg        [9:0]    farIn_0;
   reg        [9:0]    farIn_1;
@@ -3410,7 +3457,7 @@ module hng64_raster_RenderBuf (
   wire       [2:0]    dBeat;
   wire       [7:0]    dRest;
   wire                backW_fire;
-  wire                when_RenderBuf_l381;
+  wire                when_RenderBuf_l435;
   wire                io_wr_fire;
   reg                 sValid;
   reg                 cValid;
@@ -3426,8 +3473,8 @@ module hng64_raster_RenderBuf (
   reg        [15:0]   cF_f_colour;
   reg        [3:0]    cF_slot;
   reg                 cF_miss;
-  reg        [7:0]    sPassRd;
-  reg                 sPassBy;
+  reg        [15:0]   sPassRd;
+  reg        [2:0]    sPassBy;
   wire                sPass;
   reg                 cPass;
   reg        [31:0]   sWord;
@@ -3445,7 +3492,7 @@ module hng64_raster_RenderBuf (
   wire                sFree;
   wire                rMove;
   wire                rFree;
-  wire                when_RenderBuf_l420;
+  wire                when_RenderBuf_l478;
   wire       [3:0]    px;
   wire                passRead_0;
   wire                passRead_1;
@@ -3479,11 +3526,10 @@ module hng64_raster_RenderBuf (
   wire                passRead_29;
   wire                passRead_30;
   wire                passRead_31;
-  reg                 passBy;
-  reg                 bypass;
-  wire                when_RenderBuf_l436;
-  wire                when_RenderBuf_l437;
-  wire                when_RenderBuf_l438;
+  wire                byS;
+  wire                byC;
+  wire                byL;
+  wire                bypass;
   wire       [4:0]    bank;
   wire                fillNow;
   wire                cWrite;
@@ -3597,6 +3643,7 @@ module hng64_raster_RenderBuf (
   reg                 anyBe;
   reg        [7:0]    fLeft;
   wire       [12:0]   cLineOf;
+  reg                 cDiff;
   wire                needFlush;
   wire                frameFlush;
   wire                flushing;
@@ -3621,52 +3668,55 @@ module hng64_raster_RenderBuf (
   wire                _zz_fBeat_6;
   wire       [2:0]    fBeat;
   wire                colourW_fire;
-  wire       [4:0]    _zz_when_RenderBuf_l574;
-  wire                when_RenderBuf_l574;
-  wire                when_RenderBuf_l574_1;
-  wire                when_RenderBuf_l574_2;
-  wire                when_RenderBuf_l574_3;
-  wire                when_RenderBuf_l574_4;
-  wire                when_RenderBuf_l574_5;
-  wire                when_RenderBuf_l574_6;
-  wire                when_RenderBuf_l574_7;
-  wire                when_RenderBuf_l574_8;
-  wire                when_RenderBuf_l574_9;
-  wire                when_RenderBuf_l574_10;
-  wire                when_RenderBuf_l574_11;
-  wire                when_RenderBuf_l574_12;
-  wire                when_RenderBuf_l574_13;
-  wire                when_RenderBuf_l574_14;
-  wire                when_RenderBuf_l574_15;
-  wire                when_RenderBuf_l574_16;
-  wire                when_RenderBuf_l574_17;
-  wire                when_RenderBuf_l574_18;
-  wire                when_RenderBuf_l574_19;
-  wire                when_RenderBuf_l574_20;
-  wire                when_RenderBuf_l574_21;
-  wire                when_RenderBuf_l574_22;
-  wire                when_RenderBuf_l574_23;
-  wire                when_RenderBuf_l574_24;
-  wire                when_RenderBuf_l574_25;
-  wire                when_RenderBuf_l574_26;
-  wire                when_RenderBuf_l574_27;
-  wire                when_RenderBuf_l574_28;
-  wire                when_RenderBuf_l574_29;
-  wire                when_RenderBuf_l574_30;
-  wire                when_RenderBuf_l574_31;
+  wire       [12:0]   _zz_cDiff;
+  wire       [4:0]    _zz_when_RenderBuf_l640;
+  wire                when_RenderBuf_l640;
+  wire                when_RenderBuf_l640_1;
+  wire                when_RenderBuf_l640_2;
+  wire                when_RenderBuf_l640_3;
+  wire                when_RenderBuf_l640_4;
+  wire                when_RenderBuf_l640_5;
+  wire                when_RenderBuf_l640_6;
+  wire                when_RenderBuf_l640_7;
+  wire                when_RenderBuf_l640_8;
+  wire                when_RenderBuf_l640_9;
+  wire                when_RenderBuf_l640_10;
+  wire                when_RenderBuf_l640_11;
+  wire                when_RenderBuf_l640_12;
+  wire                when_RenderBuf_l640_13;
+  wire                when_RenderBuf_l640_14;
+  wire                when_RenderBuf_l640_15;
+  wire                when_RenderBuf_l640_16;
+  wire                when_RenderBuf_l640_17;
+  wire                when_RenderBuf_l640_18;
+  wire                when_RenderBuf_l640_19;
+  wire                when_RenderBuf_l640_20;
+  wire                when_RenderBuf_l640_21;
+  wire                when_RenderBuf_l640_22;
+  wire                when_RenderBuf_l640_23;
+  wire                when_RenderBuf_l640_24;
+  wire                when_RenderBuf_l640_25;
+  wire                when_RenderBuf_l640_26;
+  wire                when_RenderBuf_l640_27;
+  wire                when_RenderBuf_l640_28;
+  wire                when_RenderBuf_l640_29;
+  wire                when_RenderBuf_l640_30;
+  wire                when_RenderBuf_l640_31;
   wire                pipeEmpty;
   reg        [4:0]    flushSlot;
-  wire                when_RenderBuf_l586;
+  reg                 quiet;
+  wire                when_RenderBuf_l655;
   reg                 drainRead;
-  wire                when_RenderBuf_l592;
-  wire                when_RenderBuf_l593;
-  wire                when_RenderBuf_l594;
-  wire                when_RenderBuf_l596;
-  wire       [3:0]    _zz_vLeft_1;
+  wire                when_RenderBuf_l661;
+  wire                when_RenderBuf_l662;
+  wire                when_RenderBuf_l663;
+  wire                when_RenderBuf_l665;
+  wire       [3:0]    _zz_vAddr;
   wire       [0:0]    _zz_vBuf_0_3;
+  wire       [7:0]    _zz_vLeft_1;
   wire       [15:0]   _zz_139;
-  wire                when_RenderBuf_l613;
-  wire                when_RenderBuf_l616;
+  wire                when_RenderBuf_l683;
+  wire                when_RenderBuf_l686;
   `ifndef SYNTHESIS
   reg [47:0] fs_string;
   reg [79:0] hs_string;
@@ -3708,14 +3758,14 @@ module hng64_raster_RenderBuf (
   assign _zz_stale = (tag + 8'h80);
   assign _zz_clearW_payload_b_addr_1 = {(full ? count[16 : 0] : {scrubPhase,count[9 : 0]}),3'b000};
   assign _zz_clearW_payload_b_addr = {8'd0, _zz_clearW_payload_b_addr_1};
-  assign _zz_io_i_map_payload_z_2 = _zz_io_i_map_payload_z;
-  assign _zz_io_i_map_payload_z_1 = _zz_io_i_map_payload_z_2[23:0];
-  assign _zz_io_i_map_payload_colour_1 = (io_i_payload_f_pal + _zz_io_i_map_payload_colour_2);
-  assign _zz_io_i_map_payload_colour = _zz_io_i_map_payload_colour_1[10:0];
-  assign _zz_io_i_map_payload_colour_3 = (io_i_payload_f_tex4bpp ? _zz_io_i_map_payload_colour_4 : io_i_payload_texel);
-  assign _zz_io_i_map_payload_colour_2 = {8'd0, _zz_io_i_map_payload_colour_3};
-  assign _zz_io_i_map_payload_colour_5 = (io_i_payload_f_nib ? io_i_payload_texel[7 : 4] : io_i_payload_texel[3 : 0]);
-  assign _zz_io_i_map_payload_colour_4 = {4'd0, _zz_io_i_map_payload_colour_5};
+  assign _zz_pin_payload_z_2 = _zz_pin_payload_z;
+  assign _zz_pin_payload_z_1 = _zz_pin_payload_z_2[23:0];
+  assign _zz_pin_payload_colour_1 = (io_i_payload_f_pal + _zz_pin_payload_colour_2);
+  assign _zz_pin_payload_colour = _zz_pin_payload_colour_1[10:0];
+  assign _zz_pin_payload_colour_3 = (io_i_payload_f_tex4bpp ? _zz_pin_payload_colour_4 : io_i_payload_texel);
+  assign _zz_pin_payload_colour_2 = {8'd0, _zz_pin_payload_colour_3};
+  assign _zz_pin_payload_colour_5 = (io_i_payload_f_nib ? io_i_payload_texel[7 : 4] : io_i_payload_texel[3 : 0]);
+  assign _zz_pin_payload_colour_4 = {4'd0, _zz_pin_payload_colour_5};
   assign _zz_free_ohFirst_masked = (free_ohFirst_input - 16'h0001);
   assign _zz_credits = (credits - _zz_credits_1);
   assign _zz_credits_2 = allocate;
@@ -3748,6 +3798,7 @@ module hng64_raster_RenderBuf (
   assign _zz_colourW_payload_b_addr_1 = {{fLine,fBeat},3'b000};
   assign _zz_colourW_payload_b_addr = {9'd0, _zz_colourW_payload_b_addr_1};
   assign _zz_sLineNext = (sLine + 14'h0001);
+  assign _zz__zz_cDiff = {sF_f_y,sF_f_x};
   assign _zz_bankRd_0_0_1 = 1'b1;
   assign _zz_banks_0_0_port_1 = {_zz_43[3 : 2],_zz_43[0 : 0]};
   assign _zz_banks_0_0_port_2 = (_zz_42 ? (fillQ_io_pop_payload ? lineQ_io_pop_payload[31 : 0] : {stale,24'h0}) : cWord);
@@ -3876,20 +3927,18 @@ module hng64_raster_RenderBuf (
   assign _zz_banks_1_15_port_1 = {_zz_136[3 : 2],_zz_136[0 : 0]};
   assign _zz_banks_1_15_port_2 = (_zz_135 ? (fillQ_io_pop_payload ? lineQ_io_pop_payload[511 : 480] : {stale,24'h0}) : cWord);
   assign _zz_banks_1_15_port_3 = (_zz_135 || ((cHeld && (cPx == 4'b1111)) && (cF_slot[1 : 1] == 1'b1)));
-  assign _zz_hitW_0_1 = {set,1'b0};
-  assign _zz_hitW_0_3 = {set,1'b0};
-  assign _zz_hitW_1_1 = {set,1'b1};
-  assign _zz_hitW_1_3 = {set,1'b1};
-  assign _zz_sPassRd_1 = bank[1 : 0];
-  assign _zz_sPassRd_3 = bank[1 : 0];
-  assign _zz_sPassRd_5 = bank[1 : 0];
-  assign _zz_sPassRd_7 = bank[1 : 0];
-  assign _zz_sPassRd_9 = bank[1 : 0];
-  assign _zz_sPassRd_11 = bank[1 : 0];
-  assign _zz_sPassRd_13 = bank[1 : 0];
-  assign _zz_sPassRd_15 = bank[1 : 0];
-  assign _zz_when_RenderBuf_l596_1 = flushSlot[3 : 0];
-  assign _zz_when_RenderBuf_l596_3 = flushSlot[3 : 0];
+  assign _zz_vicV_1 = setLru;
+  assign _zz_vicTag_1 = setLru;
+  assign _zz_setV_0_2 = {nSet,1'b0};
+  assign _zz_setTag_0_1 = {nSet,1'b0};
+  assign _zz_setV_1_2 = {nSet,1'b1};
+  assign _zz_setTag_1_1 = {nSet,1'b1};
+  assign _zz_141 = {set,1'b1};
+  assign _zz_143 = {set,1'b1};
+  assign _zz_145 = {set,1'b0};
+  assign _zz_147 = {set,1'b0};
+  assign _zz_when_RenderBuf_l665_1 = flushSlot[3 : 0];
+  assign _zz_when_RenderBuf_l665_3 = flushSlot[3 : 0];
   assign _zz_pendingHit = (pOcc_12 && pVic_12);
   assign _zz_pendingHit_1 = (pLine_12 == line);
   assign _zz_pendingHit_2 = ((pOcc_11 && pVic_11) && (pLine_11 == line));
@@ -3908,11 +3957,16 @@ module hng64_raster_RenderBuf (
   assign _zz_free = (! pOcc_8);
   assign _zz_free_1 = (! pOcc_7);
   assign _zz_free_2 = {(! pOcc_6),{(! pOcc_5),{(! pOcc_4),{(! pOcc_3),{(! pOcc_2),{(! pOcc_1),(! pOcc_0)}}}}}};
+  assign _zz_sPassBy = lastWord[31 : 24];
+  assign _zz_sPassBy_1 = lastWord[23 : 0];
+  assign _zz_sPassBy_2 = cWord[31 : 24];
+  assign _zz_sPassBy_3 = cWord[23 : 0];
+  assign _zz_sPassBy_4 = sWord[31 : 24];
+  assign _zz_sPassBy_5 = sWord[23 : 0];
   assign _zz_pipeEmpty = ((((! prep_valid) && (! fragIn_m2sPipe_valid)) && (frags_io_occupancy == 9'h0)) && rIdle);
   assign _zz_pipeEmpty_1 = (missQ_io_occupancy == 5'h0);
   assign _zz_pipeEmpty_2 = 6'h0;
-  assign _zz_when_RenderBuf_l613 = hng64_raster_F_Flush;
-  assign _zz_when_RenderBuf_l613_1 = 8'h0;
+  assign _zz_when_RenderBuf_l683 = hng64_raster_F_Flush;
   always @(posedge clk) begin
     if(_zz_bankRd_0_0_1) begin
       banks_0_0_spinal_port0 <= banks_0_0[_zz_bankRd_0_0];
@@ -4392,7 +4446,7 @@ module hng64_raster_RenderBuf (
     .io_push_valid          (fillRecs_io_push_valid              ), //i
     .io_push_ready          (fillRecs_io_push_ready              ), //o
     .io_push_payload_slot   (mSlot[3:0]                          ), //i
-    .io_push_payload_victim (_zz_pVic_0                          ), //i
+    .io_push_payload_victim (vicV                                ), //i
     .io_push_payload_vLine  (fillRecs_io_push_payload_vLine[13:0]), //i
     .io_push_payload_pend   (freeSlot[3:0]                       ), //i
     .io_push_payload_safe   (fillRecs_io_push_payload_safe       ), //i
@@ -4469,173 +4523,215 @@ module hng64_raster_RenderBuf (
     .reset          (reset                     )  //i
   );
   always @(*) begin
-    case(_zz_hitW_0_1)
-      4'b0000 : _zz_hitW_0 = tValid_0;
-      4'b0001 : _zz_hitW_0 = tValid_1;
-      4'b0010 : _zz_hitW_0 = tValid_2;
-      4'b0011 : _zz_hitW_0 = tValid_3;
-      4'b0100 : _zz_hitW_0 = tValid_4;
-      4'b0101 : _zz_hitW_0 = tValid_5;
-      4'b0110 : _zz_hitW_0 = tValid_6;
-      4'b0111 : _zz_hitW_0 = tValid_7;
-      4'b1000 : _zz_hitW_0 = tValid_8;
-      4'b1001 : _zz_hitW_0 = tValid_9;
-      4'b1010 : _zz_hitW_0 = tValid_10;
-      4'b1011 : _zz_hitW_0 = tValid_11;
-      4'b1100 : _zz_hitW_0 = tValid_12;
-      4'b1101 : _zz_hitW_0 = tValid_13;
-      4'b1110 : _zz_hitW_0 = tValid_14;
-      default : _zz_hitW_0 = tValid_15;
+    case(_zz_vicV_1)
+      1'b0 : _zz_vicV = setV_0;
+      default : _zz_vicV = setV_1;
     endcase
   end
 
   always @(*) begin
-    case(_zz_hitW_0_3)
-      4'b0000 : _zz_hitW_0_2 = tTag_0;
-      4'b0001 : _zz_hitW_0_2 = tTag_1;
-      4'b0010 : _zz_hitW_0_2 = tTag_2;
-      4'b0011 : _zz_hitW_0_2 = tTag_3;
-      4'b0100 : _zz_hitW_0_2 = tTag_4;
-      4'b0101 : _zz_hitW_0_2 = tTag_5;
-      4'b0110 : _zz_hitW_0_2 = tTag_6;
-      4'b0111 : _zz_hitW_0_2 = tTag_7;
-      4'b1000 : _zz_hitW_0_2 = tTag_8;
-      4'b1001 : _zz_hitW_0_2 = tTag_9;
-      4'b1010 : _zz_hitW_0_2 = tTag_10;
-      4'b1011 : _zz_hitW_0_2 = tTag_11;
-      4'b1100 : _zz_hitW_0_2 = tTag_12;
-      4'b1101 : _zz_hitW_0_2 = tTag_13;
-      4'b1110 : _zz_hitW_0_2 = tTag_14;
-      default : _zz_hitW_0_2 = tTag_15;
+    case(_zz_vicTag_1)
+      1'b0 : _zz_vicTag = setTag_0;
+      default : _zz_vicTag = setTag_1;
     endcase
   end
 
   always @(*) begin
-    case(_zz_hitW_1_1)
-      4'b0000 : _zz_hitW_1 = tValid_0;
-      4'b0001 : _zz_hitW_1 = tValid_1;
-      4'b0010 : _zz_hitW_1 = tValid_2;
-      4'b0011 : _zz_hitW_1 = tValid_3;
-      4'b0100 : _zz_hitW_1 = tValid_4;
-      4'b0101 : _zz_hitW_1 = tValid_5;
-      4'b0110 : _zz_hitW_1 = tValid_6;
-      4'b0111 : _zz_hitW_1 = tValid_7;
-      4'b1000 : _zz_hitW_1 = tValid_8;
-      4'b1001 : _zz_hitW_1 = tValid_9;
-      4'b1010 : _zz_hitW_1 = tValid_10;
-      4'b1011 : _zz_hitW_1 = tValid_11;
-      4'b1100 : _zz_hitW_1 = tValid_12;
-      4'b1101 : _zz_hitW_1 = tValid_13;
-      4'b1110 : _zz_hitW_1 = tValid_14;
-      default : _zz_hitW_1 = tValid_15;
+    case(_zz_setV_0_2)
+      4'b0000 : _zz_setV_0_1 = tValid_0;
+      4'b0001 : _zz_setV_0_1 = tValid_1;
+      4'b0010 : _zz_setV_0_1 = tValid_2;
+      4'b0011 : _zz_setV_0_1 = tValid_3;
+      4'b0100 : _zz_setV_0_1 = tValid_4;
+      4'b0101 : _zz_setV_0_1 = tValid_5;
+      4'b0110 : _zz_setV_0_1 = tValid_6;
+      4'b0111 : _zz_setV_0_1 = tValid_7;
+      4'b1000 : _zz_setV_0_1 = tValid_8;
+      4'b1001 : _zz_setV_0_1 = tValid_9;
+      4'b1010 : _zz_setV_0_1 = tValid_10;
+      4'b1011 : _zz_setV_0_1 = tValid_11;
+      4'b1100 : _zz_setV_0_1 = tValid_12;
+      4'b1101 : _zz_setV_0_1 = tValid_13;
+      4'b1110 : _zz_setV_0_1 = tValid_14;
+      default : _zz_setV_0_1 = tValid_15;
     endcase
   end
 
   always @(*) begin
-    case(_zz_hitW_1_3)
-      4'b0000 : _zz_hitW_1_2 = tTag_0;
-      4'b0001 : _zz_hitW_1_2 = tTag_1;
-      4'b0010 : _zz_hitW_1_2 = tTag_2;
-      4'b0011 : _zz_hitW_1_2 = tTag_3;
-      4'b0100 : _zz_hitW_1_2 = tTag_4;
-      4'b0101 : _zz_hitW_1_2 = tTag_5;
-      4'b0110 : _zz_hitW_1_2 = tTag_6;
-      4'b0111 : _zz_hitW_1_2 = tTag_7;
-      4'b1000 : _zz_hitW_1_2 = tTag_8;
-      4'b1001 : _zz_hitW_1_2 = tTag_9;
-      4'b1010 : _zz_hitW_1_2 = tTag_10;
-      4'b1011 : _zz_hitW_1_2 = tTag_11;
-      4'b1100 : _zz_hitW_1_2 = tTag_12;
-      4'b1101 : _zz_hitW_1_2 = tTag_13;
-      4'b1110 : _zz_hitW_1_2 = tTag_14;
-      default : _zz_hitW_1_2 = tTag_15;
+    case(_zz_setTag_0_1)
+      4'b0000 : _zz_setTag_0 = tTag_0;
+      4'b0001 : _zz_setTag_0 = tTag_1;
+      4'b0010 : _zz_setTag_0 = tTag_2;
+      4'b0011 : _zz_setTag_0 = tTag_3;
+      4'b0100 : _zz_setTag_0 = tTag_4;
+      4'b0101 : _zz_setTag_0 = tTag_5;
+      4'b0110 : _zz_setTag_0 = tTag_6;
+      4'b0111 : _zz_setTag_0 = tTag_7;
+      4'b1000 : _zz_setTag_0 = tTag_8;
+      4'b1001 : _zz_setTag_0 = tTag_9;
+      4'b1010 : _zz_setTag_0 = tTag_10;
+      4'b1011 : _zz_setTag_0 = tTag_11;
+      4'b1100 : _zz_setTag_0 = tTag_12;
+      4'b1101 : _zz_setTag_0 = tTag_13;
+      4'b1110 : _zz_setTag_0 = tTag_14;
+      default : _zz_setTag_0 = tTag_15;
+    endcase
+  end
+
+  always @(*) begin
+    case(_zz_setV_1_2)
+      4'b0000 : _zz_setV_1_1 = tValid_0;
+      4'b0001 : _zz_setV_1_1 = tValid_1;
+      4'b0010 : _zz_setV_1_1 = tValid_2;
+      4'b0011 : _zz_setV_1_1 = tValid_3;
+      4'b0100 : _zz_setV_1_1 = tValid_4;
+      4'b0101 : _zz_setV_1_1 = tValid_5;
+      4'b0110 : _zz_setV_1_1 = tValid_6;
+      4'b0111 : _zz_setV_1_1 = tValid_7;
+      4'b1000 : _zz_setV_1_1 = tValid_8;
+      4'b1001 : _zz_setV_1_1 = tValid_9;
+      4'b1010 : _zz_setV_1_1 = tValid_10;
+      4'b1011 : _zz_setV_1_1 = tValid_11;
+      4'b1100 : _zz_setV_1_1 = tValid_12;
+      4'b1101 : _zz_setV_1_1 = tValid_13;
+      4'b1110 : _zz_setV_1_1 = tValid_14;
+      default : _zz_setV_1_1 = tValid_15;
+    endcase
+  end
+
+  always @(*) begin
+    case(_zz_setTag_1_1)
+      4'b0000 : _zz_setTag_1 = tTag_0;
+      4'b0001 : _zz_setTag_1 = tTag_1;
+      4'b0010 : _zz_setTag_1 = tTag_2;
+      4'b0011 : _zz_setTag_1 = tTag_3;
+      4'b0100 : _zz_setTag_1 = tTag_4;
+      4'b0101 : _zz_setTag_1 = tTag_5;
+      4'b0110 : _zz_setTag_1 = tTag_6;
+      4'b0111 : _zz_setTag_1 = tTag_7;
+      4'b1000 : _zz_setTag_1 = tTag_8;
+      4'b1001 : _zz_setTag_1 = tTag_9;
+      4'b1010 : _zz_setTag_1 = tTag_10;
+      4'b1011 : _zz_setTag_1 = tTag_11;
+      4'b1100 : _zz_setTag_1 = tTag_12;
+      4'b1101 : _zz_setTag_1 = tTag_13;
+      4'b1110 : _zz_setTag_1 = tTag_14;
+      default : _zz_setTag_1 = tTag_15;
+    endcase
+  end
+
+  always @(*) begin
+    case(nSet)
+      3'b000 : _zz_setLru_1 = lru_0;
+      3'b001 : _zz_setLru_1 = lru_1;
+      3'b010 : _zz_setLru_1 = lru_2;
+      3'b011 : _zz_setLru_1 = lru_3;
+      3'b100 : _zz_setLru_1 = lru_4;
+      3'b101 : _zz_setLru_1 = lru_5;
+      3'b110 : _zz_setLru_1 = lru_6;
+      default : _zz_setLru_1 = lru_7;
+    endcase
+  end
+
+  always @(*) begin
+    case(_zz_141)
+      4'b0000 : _zz_140 = tValid_0;
+      4'b0001 : _zz_140 = tValid_1;
+      4'b0010 : _zz_140 = tValid_2;
+      4'b0011 : _zz_140 = tValid_3;
+      4'b0100 : _zz_140 = tValid_4;
+      4'b0101 : _zz_140 = tValid_5;
+      4'b0110 : _zz_140 = tValid_6;
+      4'b0111 : _zz_140 = tValid_7;
+      4'b1000 : _zz_140 = tValid_8;
+      4'b1001 : _zz_140 = tValid_9;
+      4'b1010 : _zz_140 = tValid_10;
+      4'b1011 : _zz_140 = tValid_11;
+      4'b1100 : _zz_140 = tValid_12;
+      4'b1101 : _zz_140 = tValid_13;
+      4'b1110 : _zz_140 = tValid_14;
+      default : _zz_140 = tValid_15;
+    endcase
+  end
+
+  always @(*) begin
+    case(_zz_143)
+      4'b0000 : _zz_142 = tTag_0;
+      4'b0001 : _zz_142 = tTag_1;
+      4'b0010 : _zz_142 = tTag_2;
+      4'b0011 : _zz_142 = tTag_3;
+      4'b0100 : _zz_142 = tTag_4;
+      4'b0101 : _zz_142 = tTag_5;
+      4'b0110 : _zz_142 = tTag_6;
+      4'b0111 : _zz_142 = tTag_7;
+      4'b1000 : _zz_142 = tTag_8;
+      4'b1001 : _zz_142 = tTag_9;
+      4'b1010 : _zz_142 = tTag_10;
+      4'b1011 : _zz_142 = tTag_11;
+      4'b1100 : _zz_142 = tTag_12;
+      4'b1101 : _zz_142 = tTag_13;
+      4'b1110 : _zz_142 = tTag_14;
+      default : _zz_142 = tTag_15;
+    endcase
+  end
+
+  always @(*) begin
+    case(_zz_145)
+      4'b0000 : _zz_144 = tValid_0;
+      4'b0001 : _zz_144 = tValid_1;
+      4'b0010 : _zz_144 = tValid_2;
+      4'b0011 : _zz_144 = tValid_3;
+      4'b0100 : _zz_144 = tValid_4;
+      4'b0101 : _zz_144 = tValid_5;
+      4'b0110 : _zz_144 = tValid_6;
+      4'b0111 : _zz_144 = tValid_7;
+      4'b1000 : _zz_144 = tValid_8;
+      4'b1001 : _zz_144 = tValid_9;
+      4'b1010 : _zz_144 = tValid_10;
+      4'b1011 : _zz_144 = tValid_11;
+      4'b1100 : _zz_144 = tValid_12;
+      4'b1101 : _zz_144 = tValid_13;
+      4'b1110 : _zz_144 = tValid_14;
+      default : _zz_144 = tValid_15;
+    endcase
+  end
+
+  always @(*) begin
+    case(_zz_147)
+      4'b0000 : _zz_146 = tTag_0;
+      4'b0001 : _zz_146 = tTag_1;
+      4'b0010 : _zz_146 = tTag_2;
+      4'b0011 : _zz_146 = tTag_3;
+      4'b0100 : _zz_146 = tTag_4;
+      4'b0101 : _zz_146 = tTag_5;
+      4'b0110 : _zz_146 = tTag_6;
+      4'b0111 : _zz_146 = tTag_7;
+      4'b1000 : _zz_146 = tTag_8;
+      4'b1001 : _zz_146 = tTag_9;
+      4'b1010 : _zz_146 = tTag_10;
+      4'b1011 : _zz_146 = tTag_11;
+      4'b1100 : _zz_146 = tTag_12;
+      4'b1101 : _zz_146 = tTag_13;
+      4'b1110 : _zz_146 = tTag_14;
+      default : _zz_146 = tTag_15;
     endcase
   end
 
   always @(*) begin
     case(set)
-      3'b000 : _zz__zz_way = lru_0;
-      3'b001 : _zz__zz_way = lru_1;
-      3'b010 : _zz__zz_way = lru_2;
-      3'b011 : _zz__zz_way = lru_3;
-      3'b100 : _zz__zz_way = lru_4;
-      3'b101 : _zz__zz_way = lru_5;
-      3'b110 : _zz__zz_way = lru_6;
-      default : _zz__zz_way = lru_7;
+      3'b000 : _zz_148 = lru_0;
+      3'b001 : _zz_148 = lru_1;
+      3'b010 : _zz_148 = lru_2;
+      3'b011 : _zz_148 = lru_3;
+      3'b100 : _zz_148 = lru_4;
+      3'b101 : _zz_148 = lru_5;
+      3'b110 : _zz_148 = lru_6;
+      default : _zz_148 = lru_7;
     endcase
   end
 
   always @(*) begin
-    case(mSlot)
-      4'b0000 : begin
-        _zz__zz_pVic_0 = tValid_0;
-        _zz__zz_pLine_0 = tTag_0;
-      end
-      4'b0001 : begin
-        _zz__zz_pVic_0 = tValid_1;
-        _zz__zz_pLine_0 = tTag_1;
-      end
-      4'b0010 : begin
-        _zz__zz_pVic_0 = tValid_2;
-        _zz__zz_pLine_0 = tTag_2;
-      end
-      4'b0011 : begin
-        _zz__zz_pVic_0 = tValid_3;
-        _zz__zz_pLine_0 = tTag_3;
-      end
-      4'b0100 : begin
-        _zz__zz_pVic_0 = tValid_4;
-        _zz__zz_pLine_0 = tTag_4;
-      end
-      4'b0101 : begin
-        _zz__zz_pVic_0 = tValid_5;
-        _zz__zz_pLine_0 = tTag_5;
-      end
-      4'b0110 : begin
-        _zz__zz_pVic_0 = tValid_6;
-        _zz__zz_pLine_0 = tTag_6;
-      end
-      4'b0111 : begin
-        _zz__zz_pVic_0 = tValid_7;
-        _zz__zz_pLine_0 = tTag_7;
-      end
-      4'b1000 : begin
-        _zz__zz_pVic_0 = tValid_8;
-        _zz__zz_pLine_0 = tTag_8;
-      end
-      4'b1001 : begin
-        _zz__zz_pVic_0 = tValid_9;
-        _zz__zz_pLine_0 = tTag_9;
-      end
-      4'b1010 : begin
-        _zz__zz_pVic_0 = tValid_10;
-        _zz__zz_pLine_0 = tTag_10;
-      end
-      4'b1011 : begin
-        _zz__zz_pVic_0 = tValid_11;
-        _zz__zz_pLine_0 = tTag_11;
-      end
-      4'b1100 : begin
-        _zz__zz_pVic_0 = tValid_12;
-        _zz__zz_pLine_0 = tTag_12;
-      end
-      4'b1101 : begin
-        _zz__zz_pVic_0 = tValid_13;
-        _zz__zz_pLine_0 = tTag_13;
-      end
-      4'b1110 : begin
-        _zz__zz_pVic_0 = tValid_14;
-        _zz__zz_pLine_0 = tTag_14;
-      end
-      default : begin
-        _zz__zz_pVic_0 = tValid_15;
-        _zz__zz_pLine_0 = tTag_15;
-      end
-    endcase
-  end
-
-  always @(*) begin
-    case(fillRecs_io_pop_payload_slot)
+    case(recs_payload_slot)
       4'b0000 : _zz__zz_vLeft = dirty_0;
       4'b0001 : _zz__zz_vLeft = dirty_1;
       4'b0010 : _zz__zz_vLeft = dirty_2;
@@ -4710,78 +4806,6 @@ module hng64_raster_RenderBuf (
   end
 
   always @(*) begin
-    case(_zz_sPassRd_1)
-      2'b00 : _zz_sPassRd = passRead_0;
-      2'b01 : _zz_sPassRd = passRead_1;
-      2'b10 : _zz_sPassRd = passRead_2;
-      default : _zz_sPassRd = passRead_3;
-    endcase
-  end
-
-  always @(*) begin
-    case(_zz_sPassRd_3)
-      2'b00 : _zz_sPassRd_2 = passRead_4;
-      2'b01 : _zz_sPassRd_2 = passRead_5;
-      2'b10 : _zz_sPassRd_2 = passRead_6;
-      default : _zz_sPassRd_2 = passRead_7;
-    endcase
-  end
-
-  always @(*) begin
-    case(_zz_sPassRd_5)
-      2'b00 : _zz_sPassRd_4 = passRead_8;
-      2'b01 : _zz_sPassRd_4 = passRead_9;
-      2'b10 : _zz_sPassRd_4 = passRead_10;
-      default : _zz_sPassRd_4 = passRead_11;
-    endcase
-  end
-
-  always @(*) begin
-    case(_zz_sPassRd_7)
-      2'b00 : _zz_sPassRd_6 = passRead_12;
-      2'b01 : _zz_sPassRd_6 = passRead_13;
-      2'b10 : _zz_sPassRd_6 = passRead_14;
-      default : _zz_sPassRd_6 = passRead_15;
-    endcase
-  end
-
-  always @(*) begin
-    case(_zz_sPassRd_9)
-      2'b00 : _zz_sPassRd_8 = passRead_16;
-      2'b01 : _zz_sPassRd_8 = passRead_17;
-      2'b10 : _zz_sPassRd_8 = passRead_18;
-      default : _zz_sPassRd_8 = passRead_19;
-    endcase
-  end
-
-  always @(*) begin
-    case(_zz_sPassRd_11)
-      2'b00 : _zz_sPassRd_10 = passRead_20;
-      2'b01 : _zz_sPassRd_10 = passRead_21;
-      2'b10 : _zz_sPassRd_10 = passRead_22;
-      default : _zz_sPassRd_10 = passRead_23;
-    endcase
-  end
-
-  always @(*) begin
-    case(_zz_sPassRd_13)
-      2'b00 : _zz_sPassRd_12 = passRead_24;
-      2'b01 : _zz_sPassRd_12 = passRead_25;
-      2'b10 : _zz_sPassRd_12 = passRead_26;
-      default : _zz_sPassRd_12 = passRead_27;
-    endcase
-  end
-
-  always @(*) begin
-    case(_zz_sPassRd_15)
-      2'b00 : _zz_sPassRd_14 = passRead_28;
-      2'b01 : _zz_sPassRd_14 = passRead_29;
-      2'b10 : _zz_sPassRd_14 = passRead_30;
-      default : _zz_sPassRd_14 = passRead_31;
-    endcase
-  end
-
-  always @(*) begin
     case(fBeat)
       3'b000 : begin
         _zz_colourW_payload_b_data = fData_0;
@@ -4819,44 +4843,44 @@ module hng64_raster_RenderBuf (
   end
 
   always @(*) begin
-    case(_zz_when_RenderBuf_l596_1)
-      4'b0000 : _zz_when_RenderBuf_l596 = tValid_0;
-      4'b0001 : _zz_when_RenderBuf_l596 = tValid_1;
-      4'b0010 : _zz_when_RenderBuf_l596 = tValid_2;
-      4'b0011 : _zz_when_RenderBuf_l596 = tValid_3;
-      4'b0100 : _zz_when_RenderBuf_l596 = tValid_4;
-      4'b0101 : _zz_when_RenderBuf_l596 = tValid_5;
-      4'b0110 : _zz_when_RenderBuf_l596 = tValid_6;
-      4'b0111 : _zz_when_RenderBuf_l596 = tValid_7;
-      4'b1000 : _zz_when_RenderBuf_l596 = tValid_8;
-      4'b1001 : _zz_when_RenderBuf_l596 = tValid_9;
-      4'b1010 : _zz_when_RenderBuf_l596 = tValid_10;
-      4'b1011 : _zz_when_RenderBuf_l596 = tValid_11;
-      4'b1100 : _zz_when_RenderBuf_l596 = tValid_12;
-      4'b1101 : _zz_when_RenderBuf_l596 = tValid_13;
-      4'b1110 : _zz_when_RenderBuf_l596 = tValid_14;
-      default : _zz_when_RenderBuf_l596 = tValid_15;
+    case(_zz_when_RenderBuf_l665_1)
+      4'b0000 : _zz_when_RenderBuf_l665 = tValid_0;
+      4'b0001 : _zz_when_RenderBuf_l665 = tValid_1;
+      4'b0010 : _zz_when_RenderBuf_l665 = tValid_2;
+      4'b0011 : _zz_when_RenderBuf_l665 = tValid_3;
+      4'b0100 : _zz_when_RenderBuf_l665 = tValid_4;
+      4'b0101 : _zz_when_RenderBuf_l665 = tValid_5;
+      4'b0110 : _zz_when_RenderBuf_l665 = tValid_6;
+      4'b0111 : _zz_when_RenderBuf_l665 = tValid_7;
+      4'b1000 : _zz_when_RenderBuf_l665 = tValid_8;
+      4'b1001 : _zz_when_RenderBuf_l665 = tValid_9;
+      4'b1010 : _zz_when_RenderBuf_l665 = tValid_10;
+      4'b1011 : _zz_when_RenderBuf_l665 = tValid_11;
+      4'b1100 : _zz_when_RenderBuf_l665 = tValid_12;
+      4'b1101 : _zz_when_RenderBuf_l665 = tValid_13;
+      4'b1110 : _zz_when_RenderBuf_l665 = tValid_14;
+      default : _zz_when_RenderBuf_l665 = tValid_15;
     endcase
   end
 
   always @(*) begin
-    case(_zz_when_RenderBuf_l596_3)
-      4'b0000 : _zz_when_RenderBuf_l596_2 = dirty_0;
-      4'b0001 : _zz_when_RenderBuf_l596_2 = dirty_1;
-      4'b0010 : _zz_when_RenderBuf_l596_2 = dirty_2;
-      4'b0011 : _zz_when_RenderBuf_l596_2 = dirty_3;
-      4'b0100 : _zz_when_RenderBuf_l596_2 = dirty_4;
-      4'b0101 : _zz_when_RenderBuf_l596_2 = dirty_5;
-      4'b0110 : _zz_when_RenderBuf_l596_2 = dirty_6;
-      4'b0111 : _zz_when_RenderBuf_l596_2 = dirty_7;
-      4'b1000 : _zz_when_RenderBuf_l596_2 = dirty_8;
-      4'b1001 : _zz_when_RenderBuf_l596_2 = dirty_9;
-      4'b1010 : _zz_when_RenderBuf_l596_2 = dirty_10;
-      4'b1011 : _zz_when_RenderBuf_l596_2 = dirty_11;
-      4'b1100 : _zz_when_RenderBuf_l596_2 = dirty_12;
-      4'b1101 : _zz_when_RenderBuf_l596_2 = dirty_13;
-      4'b1110 : _zz_when_RenderBuf_l596_2 = dirty_14;
-      default : _zz_when_RenderBuf_l596_2 = dirty_15;
+    case(_zz_when_RenderBuf_l665_3)
+      4'b0000 : _zz_when_RenderBuf_l665_2 = dirty_0;
+      4'b0001 : _zz_when_RenderBuf_l665_2 = dirty_1;
+      4'b0010 : _zz_when_RenderBuf_l665_2 = dirty_2;
+      4'b0011 : _zz_when_RenderBuf_l665_2 = dirty_3;
+      4'b0100 : _zz_when_RenderBuf_l665_2 = dirty_4;
+      4'b0101 : _zz_when_RenderBuf_l665_2 = dirty_5;
+      4'b0110 : _zz_when_RenderBuf_l665_2 = dirty_6;
+      4'b0111 : _zz_when_RenderBuf_l665_2 = dirty_7;
+      4'b1000 : _zz_when_RenderBuf_l665_2 = dirty_8;
+      4'b1001 : _zz_when_RenderBuf_l665_2 = dirty_9;
+      4'b1010 : _zz_when_RenderBuf_l665_2 = dirty_10;
+      4'b1011 : _zz_when_RenderBuf_l665_2 = dirty_11;
+      4'b1100 : _zz_when_RenderBuf_l665_2 = dirty_12;
+      4'b1101 : _zz_when_RenderBuf_l665_2 = dirty_13;
+      4'b1110 : _zz_when_RenderBuf_l665_2 = dirty_14;
+      default : _zz_when_RenderBuf_l665_2 = dirty_15;
     endcase
   end
 
@@ -4902,70 +4926,70 @@ module hng64_raster_RenderBuf (
   end
 
   always @(*) begin
-    case(_zz_vLeft_1)
+    case(_zz_vAddr)
       4'b0000 : begin
-        _zz_vAddr = tTag_0;
-        _zz_vLeft_2 = dirty_0;
+        _zz_vAddr_1 = tTag_0;
+        _zz__zz_vLeft_1 = dirty_0;
       end
       4'b0001 : begin
-        _zz_vAddr = tTag_1;
-        _zz_vLeft_2 = dirty_1;
+        _zz_vAddr_1 = tTag_1;
+        _zz__zz_vLeft_1 = dirty_1;
       end
       4'b0010 : begin
-        _zz_vAddr = tTag_2;
-        _zz_vLeft_2 = dirty_2;
+        _zz_vAddr_1 = tTag_2;
+        _zz__zz_vLeft_1 = dirty_2;
       end
       4'b0011 : begin
-        _zz_vAddr = tTag_3;
-        _zz_vLeft_2 = dirty_3;
+        _zz_vAddr_1 = tTag_3;
+        _zz__zz_vLeft_1 = dirty_3;
       end
       4'b0100 : begin
-        _zz_vAddr = tTag_4;
-        _zz_vLeft_2 = dirty_4;
+        _zz_vAddr_1 = tTag_4;
+        _zz__zz_vLeft_1 = dirty_4;
       end
       4'b0101 : begin
-        _zz_vAddr = tTag_5;
-        _zz_vLeft_2 = dirty_5;
+        _zz_vAddr_1 = tTag_5;
+        _zz__zz_vLeft_1 = dirty_5;
       end
       4'b0110 : begin
-        _zz_vAddr = tTag_6;
-        _zz_vLeft_2 = dirty_6;
+        _zz_vAddr_1 = tTag_6;
+        _zz__zz_vLeft_1 = dirty_6;
       end
       4'b0111 : begin
-        _zz_vAddr = tTag_7;
-        _zz_vLeft_2 = dirty_7;
+        _zz_vAddr_1 = tTag_7;
+        _zz__zz_vLeft_1 = dirty_7;
       end
       4'b1000 : begin
-        _zz_vAddr = tTag_8;
-        _zz_vLeft_2 = dirty_8;
+        _zz_vAddr_1 = tTag_8;
+        _zz__zz_vLeft_1 = dirty_8;
       end
       4'b1001 : begin
-        _zz_vAddr = tTag_9;
-        _zz_vLeft_2 = dirty_9;
+        _zz_vAddr_1 = tTag_9;
+        _zz__zz_vLeft_1 = dirty_9;
       end
       4'b1010 : begin
-        _zz_vAddr = tTag_10;
-        _zz_vLeft_2 = dirty_10;
+        _zz_vAddr_1 = tTag_10;
+        _zz__zz_vLeft_1 = dirty_10;
       end
       4'b1011 : begin
-        _zz_vAddr = tTag_11;
-        _zz_vLeft_2 = dirty_11;
+        _zz_vAddr_1 = tTag_11;
+        _zz__zz_vLeft_1 = dirty_11;
       end
       4'b1100 : begin
-        _zz_vAddr = tTag_12;
-        _zz_vLeft_2 = dirty_12;
+        _zz_vAddr_1 = tTag_12;
+        _zz__zz_vLeft_1 = dirty_12;
       end
       4'b1101 : begin
-        _zz_vAddr = tTag_13;
-        _zz_vLeft_2 = dirty_13;
+        _zz_vAddr_1 = tTag_13;
+        _zz__zz_vLeft_1 = dirty_13;
       end
       4'b1110 : begin
-        _zz_vAddr = tTag_14;
-        _zz_vLeft_2 = dirty_14;
+        _zz_vAddr_1 = tTag_14;
+        _zz__zz_vLeft_1 = dirty_14;
       end
       default : begin
-        _zz_vAddr = tTag_15;
-        _zz_vLeft_2 = dirty_15;
+        _zz_vAddr_1 = tTag_15;
+        _zz__zz_vLeft_1 = dirty_15;
       end
     endcase
   end
@@ -4995,7 +5019,7 @@ module hng64_raster_RenderBuf (
 
   always @(*) begin
     io_done = 1'b0;
-    if(when_RenderBuf_l616) begin
+    if(when_RenderBuf_l686) begin
       io_done = 1'b1;
     end
   end
@@ -5053,43 +5077,36 @@ module hng64_raster_RenderBuf (
   assign when_RenderBuf_l110 = (count == 18'h007ff);
   assign clearW_fire = (clearW_valid && clearW_ready);
   assign when_RenderBuf_l117 = ((full && (count == 18'h1ffff)) || ((! full) && (count == 18'h003ff)));
-  assign _zz_io_i_map_payload_z = (io_i_payload_f_z >>> 3'd4);
-  assign io_i_map_valid = io_i_valid;
-  assign io_i_ready = io_i_map_ready;
-  assign io_i_map_payload_x = io_i_payload_f_x;
-  assign io_i_map_payload_y = io_i_payload_f_y;
-  assign io_i_map_payload_z = (($signed(_zz_io_i_map_payload_z) < $signed(26'h0)) ? 24'h0 : (($signed(26'h1000000) <= $signed(_zz_io_i_map_payload_z)) ? 24'hffffff : _zz_io_i_map_payload_z_1));
-  assign io_i_map_payload_colour = (io_i_payload_f_flat ? io_i_payload_f_pal : {{io_i_payload_f_light[3 : 0],io_i_payload_f_blend},_zz_io_i_map_payload_colour});
-  always @(*) begin
-    io_i_map_ready = io_i_map_m2sPipe_ready;
-    if(when_Stream_l477_2) begin
-      io_i_map_ready = 1'b1;
-    end
-  end
-
-  assign when_Stream_l477_2 = (! io_i_map_m2sPipe_valid);
-  assign io_i_map_m2sPipe_valid = io_i_map_rValid;
-  assign io_i_map_m2sPipe_payload_x = io_i_map_rData_x;
-  assign io_i_map_m2sPipe_payload_y = io_i_map_rData_y;
-  assign io_i_map_m2sPipe_payload_z = io_i_map_rData_z;
-  assign io_i_map_m2sPipe_payload_colour = io_i_map_rData_colour;
-  assign _zz_io_i_map_m2sPipe_ready = (! (fs != hng64_raster_F_Render));
-  assign prep_valid = (io_i_map_m2sPipe_valid && _zz_io_i_map_m2sPipe_ready);
-  assign io_i_map_m2sPipe_ready = (prep_ready && _zz_io_i_map_m2sPipe_ready);
-  assign prep_payload_x = io_i_map_m2sPipe_payload_x;
-  assign prep_payload_y = io_i_map_m2sPipe_payload_y;
-  assign prep_payload_z = io_i_map_m2sPipe_payload_z;
-  assign prep_payload_colour = io_i_map_m2sPipe_payload_colour;
+  assign _zz_pin_payload_z = (io_i_payload_f_z >>> 3'd4);
+  assign pin_valid = io_i_valid;
+  assign io_i_ready = pin_ready;
+  assign pin_payload_x = io_i_payload_f_x;
+  assign pin_payload_y = io_i_payload_f_y;
+  assign pin_payload_z = (($signed(_zz_pin_payload_z) < $signed(26'h0)) ? 24'h0 : (($signed(26'h1000000) <= $signed(_zz_pin_payload_z)) ? 24'hffffff : _zz_pin_payload_z_1));
+  assign pin_payload_colour = (io_i_payload_f_flat ? io_i_payload_f_pal : {{io_i_payload_f_light[3 : 0],io_i_payload_f_blend},_zz_pin_payload_colour});
+  assign prep_valid = (pV && (fs == hng64_raster_F_Render));
+  assign prep_payload_x = pD_x;
+  assign prep_payload_y = pD_y;
+  assign prep_payload_z = pD_z;
+  assign prep_payload_colour = pD_colour;
+  assign pin_ready = ((! pV) || (prep_ready && (fs == hng64_raster_F_Render)));
   assign line = {prep_payload_y,prep_payload_x[8 : 4]};
   assign set = line[2 : 0];
   assign ltag = line[13 : 3];
-  assign hitW_0 = (_zz_hitW_0 && (_zz_hitW_0_2 == ltag));
-  assign hitW_1 = (_zz_hitW_1 && (_zz_hitW_1_2 == ltag));
+  assign hitW_0 = (setV_0 && (setTag_0 == ltag));
+  assign hitW_1 = (setV_1 && (setTag_1 == ltag));
   assign hit = (|{hitW_1,hitW_0});
-  assign _zz_way = _zz__zz_way;
-  assign _zz_1 = ({7'd0,1'b1} <<< set);
-  assign way = (hit ? hitW_1 : _zz_way);
+  assign way = (hit ? hitW_1 : setLru);
   assign slot = {set,way};
+  assign vicV = _zz_vicV;
+  assign vicTag = _zz_vicTag;
+  assign nLine = {pin_payload_y,pin_payload_x[8 : 4]};
+  assign nSet = nLine[2 : 0];
+  assign prep_fire = (prep_valid && prep_ready);
+  assign _zz_setLru = (prep_fire && (set == nSet));
+  assign _zz_setV_0 = ((_zz_setLru && (! hit)) && (way == 1'b0));
+  assign _zz_setV_1 = ((_zz_setLru && (! hit)) && (way == 1'b1));
+  assign _zz_1 = ({7'd0,1'b1} <<< set);
   assign pendingHit = (|{((pOcc_15 && pVic_15) && (pLine_15 == line)),{((pOcc_14 && pVic_14) && (pLine_14 == line)),{((pOcc_13 && pVic_13) && (pLine_13 == line)),{(_zz_pendingHit && _zz_pendingHit_1),{_zz_pendingHit_2,{_zz_pendingHit_3,_zz_pendingHit_4}}}}}});
   assign free = {(! pOcc_15),{(! pOcc_14),{(! pOcc_13),{(! pOcc_12),{(! pOcc_11),{(! pOcc_10),{(! pOcc_9),{_zz_free,{_zz_free_1,_zz_free_2}}}}}}}}};
   assign free_ohFirst_input = free;
@@ -5113,12 +5130,12 @@ module hng64_raster_RenderBuf (
   assign freeSlot = {_zz_freeSlot_14,{_zz_freeSlot_13,{_zz_freeSlot_12,_zz_freeSlot_11}}};
   always @(*) begin
     fragIn_ready = fragIn_m2sPipe_ready;
-    if(when_Stream_l477_3) begin
+    if(when_Stream_l477_2) begin
       fragIn_ready = 1'b1;
     end
   end
 
-  assign when_Stream_l477_3 = (! fragIn_m2sPipe_valid);
+  assign when_Stream_l477_2 = (! fragIn_m2sPipe_valid);
   assign fragIn_m2sPipe_valid = fragIn_rValid;
   assign fragIn_m2sPipe_payload_f_x = fragIn_rData_f_x;
   assign fragIn_m2sPipe_payload_f_y = fragIn_rData_f_y;
@@ -5136,49 +5153,46 @@ module hng64_raster_RenderBuf (
   assign fragIn_payload_f_colour = prep_payload_colour;
   assign fragIn_payload_slot = slot;
   assign fragIn_payload_miss = (! hit);
-  assign mSlot = {set,_zz_way};
-  assign prep_fire = (prep_valid && prep_ready);
+  assign mSlot = {set,setLru};
   assign fillRecs_io_push_valid = (prep_fire && (! hit));
-  assign _zz_pVic_0 = _zz__zz_pVic_0;
-  assign _zz_pLine_0 = _zz__zz_pLine_0;
-  assign fillRecs_io_push_payload_vLine = {_zz_pLine_0,set};
+  assign fillRecs_io_push_payload_vLine = {vicTag,set};
   assign fillRecs_io_push_payload_safe = (! used[mSlot]);
-  assign when_RenderBuf_l188 = (! hit);
+  assign when_RenderBuf_l228 = (! hit);
   assign missQ_io_push_valid = ((prep_valid && canGo) && (! hit));
   assign allocate = (prep_fire && (! hit));
-  assign when_RenderBuf_l202 = (! pOcc_0);
-  assign when_RenderBuf_l202_1 = (! pOcc_1);
-  assign when_RenderBuf_l202_2 = (! pOcc_2);
-  assign when_RenderBuf_l202_3 = (! pOcc_3);
-  assign when_RenderBuf_l202_4 = (! pOcc_4);
-  assign when_RenderBuf_l202_5 = (! pOcc_5);
-  assign when_RenderBuf_l202_6 = (! pOcc_6);
-  assign when_RenderBuf_l202_7 = (! pOcc_7);
-  assign when_RenderBuf_l202_8 = (! pOcc_8);
-  assign when_RenderBuf_l202_9 = (! pOcc_9);
-  assign when_RenderBuf_l202_10 = (! pOcc_10);
-  assign when_RenderBuf_l202_11 = (! pOcc_11);
-  assign when_RenderBuf_l202_12 = (! pOcc_12);
-  assign when_RenderBuf_l202_13 = (! pOcc_13);
-  assign when_RenderBuf_l202_14 = (! pOcc_14);
-  assign when_RenderBuf_l202_15 = (! pOcc_15);
+  assign when_RenderBuf_l242 = (! pOcc_0);
+  assign when_RenderBuf_l242_1 = (! pOcc_1);
+  assign when_RenderBuf_l242_2 = (! pOcc_2);
+  assign when_RenderBuf_l242_3 = (! pOcc_3);
+  assign when_RenderBuf_l242_4 = (! pOcc_4);
+  assign when_RenderBuf_l242_5 = (! pOcc_5);
+  assign when_RenderBuf_l242_6 = (! pOcc_6);
+  assign when_RenderBuf_l242_7 = (! pOcc_7);
+  assign when_RenderBuf_l242_8 = (! pOcc_8);
+  assign when_RenderBuf_l242_9 = (! pOcc_9);
+  assign when_RenderBuf_l242_10 = (! pOcc_10);
+  assign when_RenderBuf_l242_11 = (! pOcc_11);
+  assign when_RenderBuf_l242_12 = (! pOcc_12);
+  assign when_RenderBuf_l242_13 = (! pOcc_13);
+  assign when_RenderBuf_l242_14 = (! pOcc_14);
+  assign when_RenderBuf_l242_15 = (! pOcc_15);
   assign _zz_lru_0 = (! way[0]);
-  assign when_RenderBuf_l208 = (! hit);
+  assign when_RenderBuf_l248 = (! hit);
   assign _zz_2 = ({15'd0,1'b1} <<< slot);
   assign _zz_3 = ({15'd0,1'b1} <<< slot);
   assign _zz_4 = ({15'd0,1'b1} <<< freeSlot);
-  assign _zz_5 = ({15'd0,1'b1} <<< release_payload);
+  assign _zz_5 = ({15'd0,1'b1} <<< releaseQ_payload);
   assign _zz_6 = ({15'd0,1'b1} <<< releaseWb_payload);
   assign written_io_clear = (fs == hng64_raster_F_Clear);
   assign written_io_clearAt = count[10 : 0];
   always @(*) begin
     missQ_io_pop_ready = looked_ready;
-    if(when_Stream_l477_4) begin
+    if(when_Stream_l477_3) begin
       missQ_io_pop_ready = 1'b1;
     end
   end
 
-  assign when_Stream_l477_4 = (! looked_valid);
+  assign when_Stream_l477_3 = (! looked_valid);
   assign looked_valid = missQ_io_pop_rValid;
   assign looked_payload = missQ_io_pop_rData;
   assign missQ_io_pop_fire = (missQ_io_pop_valid && missQ_io_pop_ready);
@@ -5192,26 +5206,40 @@ module hng64_raster_RenderBuf (
   assign looked_map_s2mPipe_payload_real = (looked_map_rValidN ? looked_map_payload_real : looked_map_rData_real);
   always @(*) begin
     looked_map_s2mPipe_ready = asked_ready;
-    if(when_Stream_l477_5) begin
+    if(when_Stream_l477_4) begin
       looked_map_s2mPipe_ready = 1'b1;
     end
   end
 
-  assign when_Stream_l477_5 = (! asked_valid);
+  assign when_Stream_l477_4 = (! asked_valid);
   assign asked_valid = looked_map_s2mPipe_rValid;
   assign asked_payload_line = looked_map_s2mPipe_rData_line;
   assign asked_payload_real = looked_map_s2mPipe_rData_real;
-  assign io_rdAddr_valid = ((asked_valid && asked_payload_real) && fillQ_io_push_ready);
+  assign io_rdAddr_valid = (asked_valid && asked_payload_real);
   assign io_rdAddr_payload = (dBase + _zz_io_rdAddr_payload);
-  assign asked_ready = (fillQ_io_push_ready && ((! asked_payload_real) || io_rdAddr_ready));
+  assign asked_ready = ((! asked_payload_real) || io_rdAddr_ready);
   assign fillQ_io_push_valid = (asked_valid && ((! asked_payload_real) || io_rdAddr_ready));
   assign lineQ_io_push_valid = (io_rdData_valid && (gBeat == 3'b111));
   assign lineQ_io_push_payload = {io_rdData_payload,{{{{{{gather_6,gather_5},gather_4},gather_3},gather_2},gather_1},gather_0}};
   assign _zz_7 = ({7'd0,1'b1} <<< gBeat);
   always @(*) begin
-    fillRecs_io_pop_ready = 1'b0;
-    if(when_RenderBuf_l322) begin
+    fillRecs_io_pop_ready = recs_ready;
+    if(when_Stream_l477_5) begin
       fillRecs_io_pop_ready = 1'b1;
+    end
+  end
+
+  assign when_Stream_l477_5 = (! recs_valid);
+  assign recs_valid = fillRecs_io_pop_rValid;
+  assign recs_payload_slot = fillRecs_io_pop_rData_slot;
+  assign recs_payload_victim = fillRecs_io_pop_rData_victim;
+  assign recs_payload_vLine = fillRecs_io_pop_rData_vLine;
+  assign recs_payload_pend = fillRecs_io_pop_rData_pend;
+  assign recs_payload_safe = fillRecs_io_pop_rData_safe;
+  always @(*) begin
+    recs_ready = 1'b0;
+    if(when_RenderBuf_l375) begin
+      recs_ready = 1'b1;
     end
   end
 
@@ -5282,15 +5310,15 @@ module hng64_raster_RenderBuf (
   assign bankRd_1_15 = banks_1_15_spinal_port0;
   always @(*) begin
     consume = 1'b0;
-    if(when_RenderBuf_l322) begin
+    if(when_RenderBuf_l375) begin
       consume = 1'b1;
     end
   end
 
   always @(*) begin
     release_valid = 1'b0;
-    if(when_RenderBuf_l322) begin
-      if(when_RenderBuf_l333) begin
+    if(when_RenderBuf_l375) begin
+      if(when_RenderBuf_l387) begin
         release_valid = 1'b1;
       end
     end
@@ -5298,69 +5326,69 @@ module hng64_raster_RenderBuf (
 
   always @(*) begin
     release_payload = vPend;
-    if(when_RenderBuf_l322) begin
-      if(when_RenderBuf_l333) begin
-        release_payload = fillRecs_io_pop_payload_pend;
+    if(when_RenderBuf_l375) begin
+      if(when_RenderBuf_l387) begin
+        release_payload = recs_payload_pend;
       end
     end
   end
 
   always @(*) begin
     lineQ_io_pop_ready = 1'b0;
-    if(when_RenderBuf_l322) begin
+    if(when_RenderBuf_l375) begin
       lineQ_io_pop_ready = fillQ_io_pop_payload;
     end
   end
 
   always @(*) begin
     fillQ_io_pop_ready = 1'b0;
-    if(when_RenderBuf_l322) begin
+    if(when_RenderBuf_l375) begin
       fillQ_io_pop_ready = 1'b1;
     end
   end
 
   always @(*) begin
     wrote_valid = 1'b0;
-    if(when_RenderBuf_l322) begin
+    if(when_RenderBuf_l375) begin
       wrote_valid = _zz_wrote_valid;
     end
   end
 
-  assign wrote_payload = fillRecs_io_pop_payload_vLine;
+  assign wrote_payload = recs_payload_vLine;
   assign lineHere = (fillQ_io_pop_valid && ((! fillQ_io_pop_payload) || lineQ_io_pop_valid));
   assign atHead = (frags_io_pop_valid && frags_io_pop_payload_miss);
-  assign mayFill = ((fillRecs_io_pop_valid && (! filled)) && (atHead || (fillRecs_io_pop_payload_safe && (! (frags_io_pop_valid && (frags_io_pop_payload_slot[1 : 1] == fillRecs_io_pop_payload_slot[1 : 1]))))));
+  assign mayFill = ((recs_valid && (! filled)) && (atHead || (recs_payload_safe && (! (frags_io_pop_valid && (frags_io_pop_payload_slot[1 : 1] == recs_payload_slot[1 : 1]))))));
   always @(*) begin
     bankRdAddr_0 = (go ? frags_io_pop_payload_slot : rF_slot);
-    if(when_RenderBuf_l318) begin
+    if(when_RenderBuf_l371) begin
       if(_zz_40[0]) begin
-        bankRdAddr_0 = fillRecs_io_pop_payload_slot;
+        bankRdAddr_0 = recs_payload_slot;
       end
     end
-    if(when_RenderBuf_l592) begin
+    if(when_RenderBuf_l661) begin
       bankRdAddr_0 = flushSlot[3 : 0];
     end
   end
 
   always @(*) begin
     bankRdAddr_1 = (go ? frags_io_pop_payload_slot : rF_slot);
-    if(when_RenderBuf_l318) begin
+    if(when_RenderBuf_l371) begin
       if(_zz_40[1]) begin
-        bankRdAddr_1 = fillRecs_io_pop_payload_slot;
+        bankRdAddr_1 = recs_payload_slot;
       end
     end
-    if(when_RenderBuf_l592) begin
+    if(when_RenderBuf_l661) begin
       bankRdAddr_1 = flushSlot[3 : 0];
     end
   end
 
-  assign when_RenderBuf_l318 = (((((hs == hng64_raster_H_Wait_1) && mayFill) && lineHere) && (vLeft == 8'h0)) && (! grpBusy));
-  assign _zz_40 = ({1'd0,1'b1} <<< fillRecs_io_pop_payload_slot[1 : 1]);
-  assign when_RenderBuf_l322 = (hs == hng64_raster_H_ReadVictim);
-  assign _zz_41 = ({15'd0,1'b1} <<< fillRecs_io_pop_payload_slot);
-  assign _zz_vLeft = (fillRecs_io_pop_payload_victim ? _zz__zz_vLeft : 8'h0);
+  assign when_RenderBuf_l371 = (((((hs == hng64_raster_H_Wait_1) && mayFill) && lineHere) && (! vSome)) && (! grpBusy));
+  assign _zz_40 = ({1'd0,1'b1} <<< recs_payload_slot[1 : 1]);
+  assign when_RenderBuf_l375 = (hs == hng64_raster_H_ReadVictim);
+  assign _zz_41 = ({15'd0,1'b1} <<< recs_payload_slot);
+  assign _zz_vLeft = (recs_payload_victim ? _zz__zz_vLeft : 8'h0);
   assign _zz_wrote_valid = (_zz_vLeft != 8'h0);
-  assign _zz_vBuf_0 = fillRecs_io_pop_payload_slot[1 : 1];
+  assign _zz_vBuf_0 = recs_payload_slot[1 : 1];
   assign _zz_vBuf_0_1 = _zz__zz_vBuf_0_1;
   assign _zz_vBuf_0_2 = _zz__zz_vBuf_0_2;
   assign _zz_vBuf_1 = _zz__zz_vBuf_1;
@@ -5377,7 +5405,7 @@ module hng64_raster_RenderBuf (
   assign _zz_vBuf_6_1 = _zz__zz_vBuf_6_1;
   assign _zz_vBuf_7 = _zz__zz_vBuf_7;
   assign _zz_vBuf_7_1 = _zz__zz_vBuf_7_1;
-  assign when_RenderBuf_l333 = (! _zz_wrote_valid);
+  assign when_RenderBuf_l387 = (! _zz_wrote_valid);
   assign _zz_farMid_0 = ((farIn_1 < farIn_0) ? farIn_0 : farIn_1);
   assign _zz_farMid_0_1 = ((farIn_3 < farIn_2) ? farIn_2 : farIn_3);
   assign _zz_farMid_1 = ((farIn_5 < farIn_4) ? farIn_4 : farIn_5);
@@ -5414,18 +5442,18 @@ module hng64_raster_RenderBuf (
   assign backW_payload_rel = ((dRest == 8'h0) && dRelease);
   assign backW_payload_relSlot = dPend;
   assign backW_fire = (backW_valid && backW_ready);
-  assign when_RenderBuf_l381 = ((vLeft != 8'h0) && ((dLeft == 8'h0) || (backW_ready && (dRest == 8'h0))));
+  assign when_RenderBuf_l435 = (vSome && ((dLeft == 8'h0) || (backW_ready && (dRest == 8'h0))));
   assign io_wr_fire = (io_wr_valid && io_wr_ready);
   assign releaseWb_valid = (io_wr_fire && wq_io_pop_payload_rel);
   assign releaseWb_payload = wq_io_pop_payload_relSlot;
-  assign sPass = ((|sPassRd) || sPassBy);
+  assign sPass = ((|sPassRd) || (|sPassBy));
   assign cDone = (((! cValid) || (! cPass)) || comb_ready);
   assign sMove = (sValid && cDone);
   assign sFree = ((! sValid) || cDone);
   assign rMove = (rValid && sFree);
   assign rFree = ((! rValid) || sFree);
   assign go = ((frags_io_pop_valid && ((! frags_io_pop_payload_miss) || filled)) && rFree);
-  assign when_RenderBuf_l420 = (go && frags_io_pop_payload_miss);
+  assign when_RenderBuf_l478 = (go && frags_io_pop_payload_miss);
   assign px = rF_f_x[3 : 0];
   assign passRead_0 = ((bankRd_0_0[31 : 24] != tag) || (rF_f_z < bankRd_0_0[23 : 0]));
   assign passRead_1 = ((bankRd_0_1[31 : 24] != tag) || (rF_f_z < bankRd_0_1[23 : 0]));
@@ -5459,35 +5487,10 @@ module hng64_raster_RenderBuf (
   assign passRead_29 = ((bankRd_1_13[31 : 24] != tag) || (rF_f_z < bankRd_1_13[23 : 0]));
   assign passRead_30 = ((bankRd_1_14[31 : 24] != tag) || (rF_f_z < bankRd_1_14[23 : 0]));
   assign passRead_31 = ((bankRd_1_15[31 : 24] != tag) || (rF_f_z < bankRd_1_15[23 : 0]));
-  always @(*) begin
-    passBy = 1'b0;
-    if(when_RenderBuf_l436) begin
-      passBy = ((lastWord[31 : 24] != tag) || (rF_f_z < lastWord[23 : 0]));
-    end
-    if(when_RenderBuf_l437) begin
-      passBy = ((cWord[31 : 24] != tag) || (rF_f_z < cWord[23 : 0]));
-    end
-    if(when_RenderBuf_l438) begin
-      passBy = ((sWord[31 : 24] != tag) || (rF_f_z < sWord[23 : 0]));
-    end
-  end
-
-  always @(*) begin
-    bypass = 1'b0;
-    if(when_RenderBuf_l436) begin
-      bypass = 1'b1;
-    end
-    if(when_RenderBuf_l437) begin
-      bypass = 1'b1;
-    end
-    if(when_RenderBuf_l438) begin
-      bypass = 1'b1;
-    end
-  end
-
-  assign when_RenderBuf_l436 = ((lastWr && (lastSlot == rF_slot)) && (lastPx == px));
-  assign when_RenderBuf_l437 = (((cValid && cPass) && (cF_slot == rF_slot)) && (cF_f_x[3 : 0] == px));
-  assign when_RenderBuf_l438 = (((sValid && sPass) && (sF_slot == rF_slot)) && (sF_f_x[3 : 0] == px));
+  assign byS = (((sValid && sPass) && (sF_slot == rF_slot)) && (sF_f_x[3 : 0] == px));
+  assign byC = ((((cValid && cPass) && (cF_slot == rF_slot)) && (cF_f_x[3 : 0] == px)) && (! byS));
+  assign byL = ((((lastWr && (lastSlot == rF_slot)) && (lastPx == px)) && (! (((cValid && cPass) && (cF_slot == rF_slot)) && (cF_f_x[3 : 0] == px)))) && (! byS));
+  assign bypass = ((byS || byC) || byL);
   assign bank = {rF_slot[1 : 1],px};
   assign comb_valid = (cValid && cPass);
   assign comb_payload_pixel = {cF_f_y,cF_f_x};
@@ -5496,77 +5499,77 @@ module hng64_raster_RenderBuf (
   assign cWrite = ((cValid && cPass) && comb_ready);
   assign cHeld = (cValid && cPass);
   assign cPx = cF_f_x[3 : 0];
-  assign _zz_42 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_43 = (_zz_42 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_45 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_46 = (_zz_45 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_48 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_49 = (_zz_48 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_51 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_52 = (_zz_51 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_54 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_55 = (_zz_54 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_57 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_58 = (_zz_57 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_60 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_61 = (_zz_60 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_63 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_64 = (_zz_63 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_66 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_67 = (_zz_66 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_69 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_70 = (_zz_69 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_72 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_73 = (_zz_72 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_75 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_76 = (_zz_75 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_78 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_79 = (_zz_78 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_81 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_82 = (_zz_81 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_84 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_85 = (_zz_84 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_87 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b0));
-  assign _zz_88 = (_zz_87 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_90 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_91 = (_zz_90 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_93 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_94 = (_zz_93 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_96 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_97 = (_zz_96 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_99 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_100 = (_zz_99 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_102 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_103 = (_zz_102 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_105 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_106 = (_zz_105 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_108 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_109 = (_zz_108 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_111 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_112 = (_zz_111 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_114 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_115 = (_zz_114 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_117 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_118 = (_zz_117 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_120 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_121 = (_zz_120 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_123 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_124 = (_zz_123 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_126 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_127 = (_zz_126 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_129 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_130 = (_zz_129 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_132 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_133 = (_zz_132 ? fillRecs_io_pop_payload_slot : cF_slot);
-  assign _zz_135 = (fillNow && (fillRecs_io_pop_payload_slot[1 : 1] == 1'b1));
-  assign _zz_136 = (_zz_135 ? fillRecs_io_pop_payload_slot : cF_slot);
+  assign _zz_42 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_43 = (_zz_42 ? recs_payload_slot : cF_slot);
+  assign _zz_45 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_46 = (_zz_45 ? recs_payload_slot : cF_slot);
+  assign _zz_48 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_49 = (_zz_48 ? recs_payload_slot : cF_slot);
+  assign _zz_51 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_52 = (_zz_51 ? recs_payload_slot : cF_slot);
+  assign _zz_54 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_55 = (_zz_54 ? recs_payload_slot : cF_slot);
+  assign _zz_57 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_58 = (_zz_57 ? recs_payload_slot : cF_slot);
+  assign _zz_60 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_61 = (_zz_60 ? recs_payload_slot : cF_slot);
+  assign _zz_63 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_64 = (_zz_63 ? recs_payload_slot : cF_slot);
+  assign _zz_66 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_67 = (_zz_66 ? recs_payload_slot : cF_slot);
+  assign _zz_69 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_70 = (_zz_69 ? recs_payload_slot : cF_slot);
+  assign _zz_72 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_73 = (_zz_72 ? recs_payload_slot : cF_slot);
+  assign _zz_75 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_76 = (_zz_75 ? recs_payload_slot : cF_slot);
+  assign _zz_78 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_79 = (_zz_78 ? recs_payload_slot : cF_slot);
+  assign _zz_81 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_82 = (_zz_81 ? recs_payload_slot : cF_slot);
+  assign _zz_84 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_85 = (_zz_84 ? recs_payload_slot : cF_slot);
+  assign _zz_87 = (fillNow && (recs_payload_slot[1 : 1] == 1'b0));
+  assign _zz_88 = (_zz_87 ? recs_payload_slot : cF_slot);
+  assign _zz_90 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_91 = (_zz_90 ? recs_payload_slot : cF_slot);
+  assign _zz_93 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_94 = (_zz_93 ? recs_payload_slot : cF_slot);
+  assign _zz_96 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_97 = (_zz_96 ? recs_payload_slot : cF_slot);
+  assign _zz_99 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_100 = (_zz_99 ? recs_payload_slot : cF_slot);
+  assign _zz_102 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_103 = (_zz_102 ? recs_payload_slot : cF_slot);
+  assign _zz_105 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_106 = (_zz_105 ? recs_payload_slot : cF_slot);
+  assign _zz_108 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_109 = (_zz_108 ? recs_payload_slot : cF_slot);
+  assign _zz_111 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_112 = (_zz_111 ? recs_payload_slot : cF_slot);
+  assign _zz_114 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_115 = (_zz_114 ? recs_payload_slot : cF_slot);
+  assign _zz_117 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_118 = (_zz_117 ? recs_payload_slot : cF_slot);
+  assign _zz_120 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_121 = (_zz_120 ? recs_payload_slot : cF_slot);
+  assign _zz_123 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_124 = (_zz_123 ? recs_payload_slot : cF_slot);
+  assign _zz_126 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_127 = (_zz_126 ? recs_payload_slot : cF_slot);
+  assign _zz_129 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_130 = (_zz_129 ? recs_payload_slot : cF_slot);
+  assign _zz_132 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_133 = (_zz_132 ? recs_payload_slot : cF_slot);
+  assign _zz_135 = (fillNow && (recs_payload_slot[1 : 1] == 1'b1));
+  assign _zz_136 = (_zz_135 ? recs_payload_slot : cF_slot);
   assign _zz_138 = ({15'd0,1'b1} <<< cF_slot);
   assign _zz_dirty_0 = cPx[3 : 1];
-  assign grpBusy = (((rValid && (rF_slot[1 : 1] == fillRecs_io_pop_payload_slot[1 : 1])) || (sValid && (sF_slot[1 : 1] == fillRecs_io_pop_payload_slot[1 : 1]))) || (cValid && (cF_slot[1 : 1] == fillRecs_io_pop_payload_slot[1 : 1])));
+  assign grpBusy = (((rValid && (rF_slot[1 : 1] == recs_payload_slot[1 : 1])) || (sValid && (sF_slot[1 : 1] == recs_payload_slot[1 : 1]))) || (cValid && (cF_slot[1 : 1] == recs_payload_slot[1 : 1])));
   assign sValidW = sValid;
   assign cValidW = cValid;
   assign cLineOf = comb_payload_pixel[17 : 5];
-  assign needFlush = ((comb_valid && anyBe) && (cLineOf != cLine));
+  assign needFlush = ((comb_valid && anyBe) && cDiff);
   assign frameFlush = ((fs == hng64_raster_F_Flush) && anyBe);
   assign flushing = (fLeft != 8'h0);
   assign cMove = ((! flushing) && (needFlush || frameFlush));
@@ -5604,50 +5607,52 @@ module hng64_raster_RenderBuf (
   assign sSeen_io_rdLine = sLineNext[12 : 0];
   assign sSeen_io_set_valid = (cMove || sGo);
   assign sSeen_io_set_payload = (cMove ? cLine : sLine[12 : 0]);
-  assign _zz_when_RenderBuf_l574 = comb_payload_pixel[4 : 0];
-  assign when_RenderBuf_l574 = (_zz_when_RenderBuf_l574 == 5'h0);
-  assign when_RenderBuf_l574_1 = (_zz_when_RenderBuf_l574 == 5'h01);
-  assign when_RenderBuf_l574_2 = (_zz_when_RenderBuf_l574 == 5'h02);
-  assign when_RenderBuf_l574_3 = (_zz_when_RenderBuf_l574 == 5'h03);
-  assign when_RenderBuf_l574_4 = (_zz_when_RenderBuf_l574 == 5'h04);
-  assign when_RenderBuf_l574_5 = (_zz_when_RenderBuf_l574 == 5'h05);
-  assign when_RenderBuf_l574_6 = (_zz_when_RenderBuf_l574 == 5'h06);
-  assign when_RenderBuf_l574_7 = (_zz_when_RenderBuf_l574 == 5'h07);
-  assign when_RenderBuf_l574_8 = (_zz_when_RenderBuf_l574 == 5'h08);
-  assign when_RenderBuf_l574_9 = (_zz_when_RenderBuf_l574 == 5'h09);
-  assign when_RenderBuf_l574_10 = (_zz_when_RenderBuf_l574 == 5'h0a);
-  assign when_RenderBuf_l574_11 = (_zz_when_RenderBuf_l574 == 5'h0b);
-  assign when_RenderBuf_l574_12 = (_zz_when_RenderBuf_l574 == 5'h0c);
-  assign when_RenderBuf_l574_13 = (_zz_when_RenderBuf_l574 == 5'h0d);
-  assign when_RenderBuf_l574_14 = (_zz_when_RenderBuf_l574 == 5'h0e);
-  assign when_RenderBuf_l574_15 = (_zz_when_RenderBuf_l574 == 5'h0f);
-  assign when_RenderBuf_l574_16 = (_zz_when_RenderBuf_l574 == 5'h10);
-  assign when_RenderBuf_l574_17 = (_zz_when_RenderBuf_l574 == 5'h11);
-  assign when_RenderBuf_l574_18 = (_zz_when_RenderBuf_l574 == 5'h12);
-  assign when_RenderBuf_l574_19 = (_zz_when_RenderBuf_l574 == 5'h13);
-  assign when_RenderBuf_l574_20 = (_zz_when_RenderBuf_l574 == 5'h14);
-  assign when_RenderBuf_l574_21 = (_zz_when_RenderBuf_l574 == 5'h15);
-  assign when_RenderBuf_l574_22 = (_zz_when_RenderBuf_l574 == 5'h16);
-  assign when_RenderBuf_l574_23 = (_zz_when_RenderBuf_l574 == 5'h17);
-  assign when_RenderBuf_l574_24 = (_zz_when_RenderBuf_l574 == 5'h18);
-  assign when_RenderBuf_l574_25 = (_zz_when_RenderBuf_l574 == 5'h19);
-  assign when_RenderBuf_l574_26 = (_zz_when_RenderBuf_l574 == 5'h1a);
-  assign when_RenderBuf_l574_27 = (_zz_when_RenderBuf_l574 == 5'h1b);
-  assign when_RenderBuf_l574_28 = (_zz_when_RenderBuf_l574 == 5'h1c);
-  assign when_RenderBuf_l574_29 = (_zz_when_RenderBuf_l574 == 5'h1d);
-  assign when_RenderBuf_l574_30 = (_zz_when_RenderBuf_l574 == 5'h1e);
-  assign when_RenderBuf_l574_31 = (_zz_when_RenderBuf_l574 == 5'h1f);
-  assign pipeEmpty = (((((((((_zz_pipeEmpty && _zz_pipeEmpty_1) && (fillRecs_io_occupancy == _zz_pipeEmpty_2)) && (lineQ_io_occupancy == 5'h0)) && (! looked_valid)) && (! asked_valid)) && (fillQ_io_occupancy == 6'h0)) && (vLeft == 8'h0)) && (dLeft == 8'h0)) && (hs == hng64_raster_H_Wait_1));
-  assign when_RenderBuf_l586 = ((((fs == hng64_raster_F_Render) && finishing) && pipeEmpty) && (! io_i_valid));
-  assign when_RenderBuf_l592 = (fs == hng64_raster_F_Drain);
-  assign when_RenderBuf_l593 = (((fs == hng64_raster_F_Drain) && (vLeft == 8'h0)) && (! drainRead));
-  assign when_RenderBuf_l594 = flushSlot[4];
-  assign when_RenderBuf_l596 = (_zz_when_RenderBuf_l596 && (_zz_when_RenderBuf_l596_2 != 8'h0));
-  assign _zz_vLeft_1 = flushSlot[3 : 0];
-  assign _zz_vBuf_0_3 = _zz_vLeft_1[1 : 1];
-  assign _zz_139 = ({15'd0,1'b1} <<< _zz_vLeft_1);
-  assign when_RenderBuf_l613 = ((((((((((fs == _zz_when_RenderBuf_l613) && (vLeft == _zz_when_RenderBuf_l613_1)) && (dLeft == 8'h0)) && (! anyBe)) && sLine[13]) && (! flushing)) && (! colourWq_valid)) && (! backWq_valid)) && (wq_io_occupancy == 6'h0)) && (! wq_io_pop_valid));
-  assign when_RenderBuf_l616 = (fs == hng64_raster_F_Done);
+  assign _zz_cDiff = _zz__zz_cDiff[17 : 5];
+  assign _zz_when_RenderBuf_l640 = comb_payload_pixel[4 : 0];
+  assign when_RenderBuf_l640 = (_zz_when_RenderBuf_l640 == 5'h0);
+  assign when_RenderBuf_l640_1 = (_zz_when_RenderBuf_l640 == 5'h01);
+  assign when_RenderBuf_l640_2 = (_zz_when_RenderBuf_l640 == 5'h02);
+  assign when_RenderBuf_l640_3 = (_zz_when_RenderBuf_l640 == 5'h03);
+  assign when_RenderBuf_l640_4 = (_zz_when_RenderBuf_l640 == 5'h04);
+  assign when_RenderBuf_l640_5 = (_zz_when_RenderBuf_l640 == 5'h05);
+  assign when_RenderBuf_l640_6 = (_zz_when_RenderBuf_l640 == 5'h06);
+  assign when_RenderBuf_l640_7 = (_zz_when_RenderBuf_l640 == 5'h07);
+  assign when_RenderBuf_l640_8 = (_zz_when_RenderBuf_l640 == 5'h08);
+  assign when_RenderBuf_l640_9 = (_zz_when_RenderBuf_l640 == 5'h09);
+  assign when_RenderBuf_l640_10 = (_zz_when_RenderBuf_l640 == 5'h0a);
+  assign when_RenderBuf_l640_11 = (_zz_when_RenderBuf_l640 == 5'h0b);
+  assign when_RenderBuf_l640_12 = (_zz_when_RenderBuf_l640 == 5'h0c);
+  assign when_RenderBuf_l640_13 = (_zz_when_RenderBuf_l640 == 5'h0d);
+  assign when_RenderBuf_l640_14 = (_zz_when_RenderBuf_l640 == 5'h0e);
+  assign when_RenderBuf_l640_15 = (_zz_when_RenderBuf_l640 == 5'h0f);
+  assign when_RenderBuf_l640_16 = (_zz_when_RenderBuf_l640 == 5'h10);
+  assign when_RenderBuf_l640_17 = (_zz_when_RenderBuf_l640 == 5'h11);
+  assign when_RenderBuf_l640_18 = (_zz_when_RenderBuf_l640 == 5'h12);
+  assign when_RenderBuf_l640_19 = (_zz_when_RenderBuf_l640 == 5'h13);
+  assign when_RenderBuf_l640_20 = (_zz_when_RenderBuf_l640 == 5'h14);
+  assign when_RenderBuf_l640_21 = (_zz_when_RenderBuf_l640 == 5'h15);
+  assign when_RenderBuf_l640_22 = (_zz_when_RenderBuf_l640 == 5'h16);
+  assign when_RenderBuf_l640_23 = (_zz_when_RenderBuf_l640 == 5'h17);
+  assign when_RenderBuf_l640_24 = (_zz_when_RenderBuf_l640 == 5'h18);
+  assign when_RenderBuf_l640_25 = (_zz_when_RenderBuf_l640 == 5'h19);
+  assign when_RenderBuf_l640_26 = (_zz_when_RenderBuf_l640 == 5'h1a);
+  assign when_RenderBuf_l640_27 = (_zz_when_RenderBuf_l640 == 5'h1b);
+  assign when_RenderBuf_l640_28 = (_zz_when_RenderBuf_l640 == 5'h1c);
+  assign when_RenderBuf_l640_29 = (_zz_when_RenderBuf_l640 == 5'h1d);
+  assign when_RenderBuf_l640_30 = (_zz_when_RenderBuf_l640 == 5'h1e);
+  assign when_RenderBuf_l640_31 = (_zz_when_RenderBuf_l640 == 5'h1f);
+  assign pipeEmpty = ((((((((((_zz_pipeEmpty && _zz_pipeEmpty_1) && (fillRecs_io_occupancy == _zz_pipeEmpty_2)) && (! recs_valid)) && (lineQ_io_occupancy == 5'h0)) && (! looked_valid)) && (! asked_valid)) && (fillQ_io_occupancy == 6'h0)) && (! vSome)) && (dLeft == 8'h0)) && (hs == hng64_raster_H_Wait_1));
+  assign when_RenderBuf_l655 = ((((fs == hng64_raster_F_Render) && quiet) && (! prep_valid)) && (! io_i_valid));
+  assign when_RenderBuf_l661 = (fs == hng64_raster_F_Drain);
+  assign when_RenderBuf_l662 = (((fs == hng64_raster_F_Drain) && (! vSome)) && (! drainRead));
+  assign when_RenderBuf_l663 = flushSlot[4];
+  assign when_RenderBuf_l665 = (_zz_when_RenderBuf_l665 && (_zz_when_RenderBuf_l665_2 != 8'h0));
+  assign _zz_vAddr = flushSlot[3 : 0];
+  assign _zz_vBuf_0_3 = _zz_vAddr[1 : 1];
+  assign _zz_vLeft_1 = _zz__zz_vLeft_1;
+  assign _zz_139 = ({15'd0,1'b1} <<< _zz_vAddr);
+  assign when_RenderBuf_l683 = ((((((((((fs == _zz_when_RenderBuf_l683) && (! vSome)) && (dLeft == 8'h0)) && (! anyBe)) && sLine[13]) && (! flushing)) && (! colourWq_valid)) && (! backWq_valid)) && (wq_io_occupancy == 6'h0)) && (! wq_io_pop_valid));
+  assign when_RenderBuf_l686 = (fs == hng64_raster_F_Done);
   assign io_busy = (fs != hng64_raster_F_Idle);
   always @(posedge clk) begin
     if(reset) begin
@@ -5655,7 +5660,7 @@ module hng64_raster_RenderBuf (
       finishing <= 1'b0;
       colourW_rValid <= 1'b0;
       backW_rValid <= 1'b0;
-      io_i_map_rValid <= 1'b0;
+      pV <= 1'b0;
       tValid_0 <= 1'b0;
       tValid_1 <= 1'b0;
       tValid_2 <= 1'b0;
@@ -5699,6 +5704,7 @@ module hng64_raster_RenderBuf (
       credits <= 5'h10;
       fragIn_rValid <= 1'b0;
       used <= 16'h0;
+      releaseQ_valid <= 1'b0;
       missQ_io_pop_rValid <= 1'b0;
       looked_map_rValidN <= 1'b1;
       looked_map_s2mPipe_rValid <= 1'b0;
@@ -5721,7 +5727,9 @@ module hng64_raster_RenderBuf (
       dirty_15 <= 8'h0;
       hs <= hng64_raster_H_Wait_1;
       filled <= 1'b0;
+      fillRecs_io_pop_rValid <= 1'b0;
       vLeft <= 8'h0;
+      vSome <= 1'b0;
       rValid <= 1'b0;
       farV <= 1'b0;
       farV_delay_1 <= 1'b0;
@@ -5753,6 +5761,7 @@ module hng64_raster_RenderBuf (
       fLeft <= 8'h0;
       sLine <= 14'h0;
       sValid2 <= 1'b0;
+      quiet <= 1'b0;
       drainRead <= 1'b0;
     end else begin
       if(when_RenderBuf_l71) begin
@@ -5778,14 +5787,24 @@ module hng64_raster_RenderBuf (
           fs <= hng64_raster_F_Render;
         end
       end
-      if(io_i_map_ready) begin
-        io_i_map_rValid <= io_i_map_valid;
+      if(pin_ready) begin
+        pV <= pin_valid;
       end
+      `ifndef SYNTHESIS
+        `ifdef FORMAL
+          assert((! (prep_valid && ((|{((setV_1 != _zz_140) || (setTag_1 != _zz_142)),((setV_0 != _zz_144) || (setTag_0 != _zz_146))}) || (setLru != _zz_148))))); // RenderBuf.scala:L190
+        `else
+          if(!(! (prep_valid && ((|{((setV_1 != _zz_140) || (setTag_1 != _zz_142)),((setV_0 != _zz_144) || (setTag_0 != _zz_146))}) || (setLru != _zz_148))))) begin
+            $display("FAILURE RenderBuf: the registered set differs from the tags"); // RenderBuf.scala:L190
+            $finish;
+          end
+        `endif
+      `endif
       if(fragIn_ready) begin
         fragIn_rValid <= fragIn_valid;
       end
       if(prep_fire) begin
-        if(when_RenderBuf_l188) begin
+        if(when_RenderBuf_l228) begin
           used <= 16'h0;
         end
         used[slot] <= 1'b1;
@@ -5815,7 +5834,7 @@ module hng64_raster_RenderBuf (
         if(_zz_1[7]) begin
           lru_7 <= _zz_lru_0;
         end
-        if(when_RenderBuf_l208) begin
+        if(when_RenderBuf_l248) begin
           if(_zz_2[0]) begin
             tValid_0 <= 1'b1;
           end
@@ -5914,7 +5933,8 @@ module hng64_raster_RenderBuf (
           end
         end
       end
-      if(release_valid) begin
+      releaseQ_valid <= release_valid;
+      if(releaseQ_valid) begin
         if(_zz_5[0]) begin
           pOcc_0 <= 1'b0;
         end
@@ -6027,14 +6047,28 @@ module hng64_raster_RenderBuf (
       if(looked_map_s2mPipe_ready) begin
         looked_map_s2mPipe_rValid <= looked_map_s2mPipe_valid;
       end
+      `ifndef SYNTHESIS
+        `ifdef FORMAL
+          assert((! (fillQ_io_push_valid && (! fillQ_io_push_ready)))); // RenderBuf.scala:L292
+        `else
+          if(!(! (fillQ_io_push_valid && (! fillQ_io_push_ready)))) begin
+            $display("FAILURE RenderBuf: fillQ is full"); // RenderBuf.scala:L292
+            $finish;
+          end
+        `endif
+      `endif
       if(io_rdData_valid) begin
         gBeat <= (gBeat + 3'b001);
       end
-      if(when_RenderBuf_l318) begin
+      if(fillRecs_io_pop_ready) begin
+        fillRecs_io_pop_rValid <= fillRecs_io_pop_valid;
+      end
+      if(when_RenderBuf_l371) begin
         hs <= hng64_raster_H_ReadVictim;
       end
-      if(when_RenderBuf_l322) begin
+      if(when_RenderBuf_l375) begin
         vLeft <= _zz_vLeft;
+        vSome <= _zz_wrote_valid;
         if(_zz_41[0]) begin
           dirty_0 <= 8'h0;
         end
@@ -6086,18 +6120,19 @@ module hng64_raster_RenderBuf (
         filled <= 1'b1;
         hs <= hng64_raster_H_Wait_1;
       end
-      farV <= ((hs == hng64_raster_H_ReadVictim) && fillRecs_io_pop_payload_victim);
+      farV <= ((hs == hng64_raster_H_ReadVictim) && recs_payload_victim);
       farV_delay_1 <= farV;
       farV_delay_2 <= farV_delay_1;
       farV2 <= farV_delay_2;
       if(backW_fire) begin
         dLeft <= dRest;
       end
-      if(when_RenderBuf_l381) begin
+      if(when_RenderBuf_l435) begin
         dLeft <= vLeft;
         vLeft <= 8'h0;
+        vSome <= 1'b0;
       end
-      if(when_RenderBuf_l420) begin
+      if(when_RenderBuf_l478) begin
         filled <= 1'b0;
       end
       if(go) begin
@@ -6125,10 +6160,10 @@ module hng64_raster_RenderBuf (
       heldPrev <= cHeld;
       `ifndef SYNTHESIS
         `ifdef FORMAL
-          assert((! (rMove && ((fillPrev && (rF_slot == fillSlotPrev)) || (((heldPrev && (rF_slot == heldSlotPrev)) && (px == heldPxPrev)) && (! bypass)))))); // RenderBuf.scala:L483
+          assert((! (rMove && ((fillPrev && (rF_slot == fillSlotPrev)) || (((heldPrev && (rF_slot == heldSlotPrev)) && (px == heldPxPrev)) && (! bypass)))))); // RenderBuf.scala:L541
         `else
           if(!(! (rMove && ((fillPrev && (rF_slot == fillSlotPrev)) || (((heldPrev && (rF_slot == heldSlotPrev)) && (px == heldPxPrev)) && (! bypass)))))) begin
-            $display("FAILURE RenderBuf: a bank's word read in the clock of its write is used"); // RenderBuf.scala:L483
+            $display("FAILURE RenderBuf: a bank's word read in the clock of its write is used"); // RenderBuf.scala:L541
             $finish;
           end
         `endif
@@ -6230,117 +6265,119 @@ module hng64_raster_RenderBuf (
       sLine <= ((fs == hng64_raster_F_Clear) ? 14'h0 : sLineNext);
       if(comb_fire) begin
         anyBe <= 1'b1;
-        if(when_RenderBuf_l574) begin
+        if(when_RenderBuf_l640) begin
           cBe_0[1 : 0] <= 2'b11;
         end
-        if(when_RenderBuf_l574_1) begin
+        if(when_RenderBuf_l640_1) begin
           cBe_0[3 : 2] <= 2'b11;
         end
-        if(when_RenderBuf_l574_2) begin
+        if(when_RenderBuf_l640_2) begin
           cBe_0[5 : 4] <= 2'b11;
         end
-        if(when_RenderBuf_l574_3) begin
+        if(when_RenderBuf_l640_3) begin
           cBe_0[7 : 6] <= 2'b11;
         end
-        if(when_RenderBuf_l574_4) begin
+        if(when_RenderBuf_l640_4) begin
           cBe_1[1 : 0] <= 2'b11;
         end
-        if(when_RenderBuf_l574_5) begin
+        if(when_RenderBuf_l640_5) begin
           cBe_1[3 : 2] <= 2'b11;
         end
-        if(when_RenderBuf_l574_6) begin
+        if(when_RenderBuf_l640_6) begin
           cBe_1[5 : 4] <= 2'b11;
         end
-        if(when_RenderBuf_l574_7) begin
+        if(when_RenderBuf_l640_7) begin
           cBe_1[7 : 6] <= 2'b11;
         end
-        if(when_RenderBuf_l574_8) begin
+        if(when_RenderBuf_l640_8) begin
           cBe_2[1 : 0] <= 2'b11;
         end
-        if(when_RenderBuf_l574_9) begin
+        if(when_RenderBuf_l640_9) begin
           cBe_2[3 : 2] <= 2'b11;
         end
-        if(when_RenderBuf_l574_10) begin
+        if(when_RenderBuf_l640_10) begin
           cBe_2[5 : 4] <= 2'b11;
         end
-        if(when_RenderBuf_l574_11) begin
+        if(when_RenderBuf_l640_11) begin
           cBe_2[7 : 6] <= 2'b11;
         end
-        if(when_RenderBuf_l574_12) begin
+        if(when_RenderBuf_l640_12) begin
           cBe_3[1 : 0] <= 2'b11;
         end
-        if(when_RenderBuf_l574_13) begin
+        if(when_RenderBuf_l640_13) begin
           cBe_3[3 : 2] <= 2'b11;
         end
-        if(when_RenderBuf_l574_14) begin
+        if(when_RenderBuf_l640_14) begin
           cBe_3[5 : 4] <= 2'b11;
         end
-        if(when_RenderBuf_l574_15) begin
+        if(when_RenderBuf_l640_15) begin
           cBe_3[7 : 6] <= 2'b11;
         end
-        if(when_RenderBuf_l574_16) begin
+        if(when_RenderBuf_l640_16) begin
           cBe_4[1 : 0] <= 2'b11;
         end
-        if(when_RenderBuf_l574_17) begin
+        if(when_RenderBuf_l640_17) begin
           cBe_4[3 : 2] <= 2'b11;
         end
-        if(when_RenderBuf_l574_18) begin
+        if(when_RenderBuf_l640_18) begin
           cBe_4[5 : 4] <= 2'b11;
         end
-        if(when_RenderBuf_l574_19) begin
+        if(when_RenderBuf_l640_19) begin
           cBe_4[7 : 6] <= 2'b11;
         end
-        if(when_RenderBuf_l574_20) begin
+        if(when_RenderBuf_l640_20) begin
           cBe_5[1 : 0] <= 2'b11;
         end
-        if(when_RenderBuf_l574_21) begin
+        if(when_RenderBuf_l640_21) begin
           cBe_5[3 : 2] <= 2'b11;
         end
-        if(when_RenderBuf_l574_22) begin
+        if(when_RenderBuf_l640_22) begin
           cBe_5[5 : 4] <= 2'b11;
         end
-        if(when_RenderBuf_l574_23) begin
+        if(when_RenderBuf_l640_23) begin
           cBe_5[7 : 6] <= 2'b11;
         end
-        if(when_RenderBuf_l574_24) begin
+        if(when_RenderBuf_l640_24) begin
           cBe_6[1 : 0] <= 2'b11;
         end
-        if(when_RenderBuf_l574_25) begin
+        if(when_RenderBuf_l640_25) begin
           cBe_6[3 : 2] <= 2'b11;
         end
-        if(when_RenderBuf_l574_26) begin
+        if(when_RenderBuf_l640_26) begin
           cBe_6[5 : 4] <= 2'b11;
         end
-        if(when_RenderBuf_l574_27) begin
+        if(when_RenderBuf_l640_27) begin
           cBe_6[7 : 6] <= 2'b11;
         end
-        if(when_RenderBuf_l574_28) begin
+        if(when_RenderBuf_l640_28) begin
           cBe_7[1 : 0] <= 2'b11;
         end
-        if(when_RenderBuf_l574_29) begin
+        if(when_RenderBuf_l640_29) begin
           cBe_7[3 : 2] <= 2'b11;
         end
-        if(when_RenderBuf_l574_30) begin
+        if(when_RenderBuf_l640_30) begin
           cBe_7[5 : 4] <= 2'b11;
         end
-        if(when_RenderBuf_l574_31) begin
+        if(when_RenderBuf_l640_31) begin
           cBe_7[7 : 6] <= 2'b11;
         end
       end
-      if(when_RenderBuf_l586) begin
+      quiet <= (((fs == hng64_raster_F_Render) && finishing) && pipeEmpty);
+      if(when_RenderBuf_l655) begin
         fs <= hng64_raster_F_Drain;
       end
-      if(when_RenderBuf_l593) begin
-        if(when_RenderBuf_l594) begin
+      if(when_RenderBuf_l662) begin
+        if(when_RenderBuf_l663) begin
           fs <= hng64_raster_F_Flush;
         end else begin
-          if(when_RenderBuf_l596) begin
+          if(when_RenderBuf_l665) begin
             drainRead <= 1'b1;
           end
         end
       end
       if(drainRead) begin
-        vLeft <= _zz_vLeft_2;
+        vLeft <= _zz_vLeft_1;
+        vSome <= (_zz_vLeft_1 != 8'h0);
         if(_zz_139[0]) begin
           dirty_0 <= 8'h0;
         end
@@ -6391,10 +6428,10 @@ module hng64_raster_RenderBuf (
         end
         drainRead <= 1'b0;
       end
-      if(when_RenderBuf_l613) begin
+      if(when_RenderBuf_l683) begin
         fs <= hng64_raster_F_Done;
       end
-      if(when_RenderBuf_l616) begin
+      if(when_RenderBuf_l686) begin
         tValid_0 <= 1'b0;
         tValid_1 <= 1'b0;
         tValid_2 <= 1'b0;
@@ -6413,6 +6450,16 @@ module hng64_raster_RenderBuf (
         tValid_15 <= 1'b0;
         fs <= hng64_raster_F_Idle;
       end
+      `ifndef SYNTHESIS
+        `ifdef FORMAL
+          assert((vSome == (vLeft != 8'h0))); // RenderBuf.scala:L695
+        `else
+          if(!(vSome == (vLeft != 8'h0))) begin
+            $display("FAILURE RenderBuf: vSome differs from vLeft"); // RenderBuf.scala:L695
+            $finish;
+          end
+        `endif
+      `endif
     end
   end
 
@@ -6448,11 +6495,18 @@ module hng64_raster_RenderBuf (
     if(clearW_fire) begin
       count <= (count + 18'h00001);
     end
-    if(io_i_map_ready) begin
-      io_i_map_rData_x <= io_i_map_payload_x;
-      io_i_map_rData_y <= io_i_map_payload_y;
-      io_i_map_rData_z <= io_i_map_payload_z;
-      io_i_map_rData_colour <= io_i_map_payload_colour;
+    if(pin_ready) begin
+      pD_x <= pin_payload_x;
+      pD_y <= pin_payload_y;
+      pD_z <= pin_payload_z;
+      pD_colour <= pin_payload_colour;
+    end
+    if(pin_ready) begin
+      setV_0 <= (_zz_setV_0 || _zz_setV_0_1);
+      setTag_0 <= (_zz_setV_0 ? ltag : _zz_setTag_0);
+      setV_1 <= (_zz_setV_1 || _zz_setV_1_1);
+      setTag_1 <= (_zz_setV_1 ? ltag : _zz_setTag_1);
+      setLru <= (_zz_setLru ? (! way[0]) : _zz_setLru_1);
     end
     if(fragIn_ready) begin
       fragIn_rData_f_x <= fragIn_payload_f_x;
@@ -6462,72 +6516,72 @@ module hng64_raster_RenderBuf (
       fragIn_rData_slot <= fragIn_payload_slot;
       fragIn_rData_miss <= fragIn_payload_miss;
     end
-    if(when_RenderBuf_l202) begin
-      pVic_0 <= _zz_pVic_0;
-      pLine_0 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242) begin
+      pVic_0 <= vicV;
+      pLine_0 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_1) begin
-      pVic_1 <= _zz_pVic_0;
-      pLine_1 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_1) begin
+      pVic_1 <= vicV;
+      pLine_1 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_2) begin
-      pVic_2 <= _zz_pVic_0;
-      pLine_2 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_2) begin
+      pVic_2 <= vicV;
+      pLine_2 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_3) begin
-      pVic_3 <= _zz_pVic_0;
-      pLine_3 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_3) begin
+      pVic_3 <= vicV;
+      pLine_3 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_4) begin
-      pVic_4 <= _zz_pVic_0;
-      pLine_4 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_4) begin
+      pVic_4 <= vicV;
+      pLine_4 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_5) begin
-      pVic_5 <= _zz_pVic_0;
-      pLine_5 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_5) begin
+      pVic_5 <= vicV;
+      pLine_5 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_6) begin
-      pVic_6 <= _zz_pVic_0;
-      pLine_6 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_6) begin
+      pVic_6 <= vicV;
+      pLine_6 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_7) begin
-      pVic_7 <= _zz_pVic_0;
-      pLine_7 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_7) begin
+      pVic_7 <= vicV;
+      pLine_7 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_8) begin
-      pVic_8 <= _zz_pVic_0;
-      pLine_8 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_8) begin
+      pVic_8 <= vicV;
+      pLine_8 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_9) begin
-      pVic_9 <= _zz_pVic_0;
-      pLine_9 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_9) begin
+      pVic_9 <= vicV;
+      pLine_9 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_10) begin
-      pVic_10 <= _zz_pVic_0;
-      pLine_10 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_10) begin
+      pVic_10 <= vicV;
+      pLine_10 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_11) begin
-      pVic_11 <= _zz_pVic_0;
-      pLine_11 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_11) begin
+      pVic_11 <= vicV;
+      pLine_11 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_12) begin
-      pVic_12 <= _zz_pVic_0;
-      pLine_12 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_12) begin
+      pVic_12 <= vicV;
+      pLine_12 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_13) begin
-      pVic_13 <= _zz_pVic_0;
-      pLine_13 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_13) begin
+      pVic_13 <= vicV;
+      pLine_13 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_14) begin
-      pVic_14 <= _zz_pVic_0;
-      pLine_14 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_14) begin
+      pVic_14 <= vicV;
+      pLine_14 <= {vicTag,set};
     end
-    if(when_RenderBuf_l202_15) begin
-      pVic_15 <= _zz_pVic_0;
-      pLine_15 <= {_zz_pLine_0,set};
+    if(when_RenderBuf_l242_15) begin
+      pVic_15 <= vicV;
+      pLine_15 <= {vicTag,set};
     end
     if(prep_fire) begin
-      if(when_RenderBuf_l208) begin
+      if(when_RenderBuf_l248) begin
         if(_zz_3[0]) begin
           tTag_0 <= ltag;
         end
@@ -6578,6 +6632,7 @@ module hng64_raster_RenderBuf (
         end
       end
     end
+    releaseQ_payload <= release_payload;
     if(missQ_io_pop_ready) begin
       missQ_io_pop_rData <= missQ_io_pop_payload;
     end
@@ -6615,7 +6670,14 @@ module hng64_raster_RenderBuf (
         gather_7 <= io_rdData_payload;
       end
     end
-    if(when_RenderBuf_l322) begin
+    if(fillRecs_io_pop_ready) begin
+      fillRecs_io_pop_rData_slot <= fillRecs_io_pop_payload_slot;
+      fillRecs_io_pop_rData_victim <= fillRecs_io_pop_payload_victim;
+      fillRecs_io_pop_rData_vLine <= fillRecs_io_pop_payload_vLine;
+      fillRecs_io_pop_rData_pend <= fillRecs_io_pop_payload_pend;
+      fillRecs_io_pop_rData_safe <= fillRecs_io_pop_payload_safe;
+    end
+    if(when_RenderBuf_l375) begin
       vBuf_0 <= {_zz_vBuf_0_2,_zz_vBuf_0_1};
       vBuf_1 <= {_zz_vBuf_1_1,_zz_vBuf_1};
       vBuf_2 <= {_zz_vBuf_2_1,_zz_vBuf_2};
@@ -6640,8 +6702,8 @@ module hng64_raster_RenderBuf (
       vNow[13] <= (_zz_vBuf_6_1[31 : 24] == tag);
       vNow[14] <= (_zz_vBuf_7[31 : 24] == tag);
       vNow[15] <= (_zz_vBuf_7_1[31 : 24] == tag);
-      vAddr <= fillRecs_io_pop_payload_vLine;
-      vPend <= fillRecs_io_pop_payload_pend;
+      vAddr <= recs_payload_vLine;
+      vPend <= recs_payload_pend;
       vRelease <= 1'b1;
     end
     farIn_0 <= (vNow[0] ? _zz_farIn_0[23 : 14] : 10'h3ff);
@@ -6668,7 +6730,7 @@ module hng64_raster_RenderBuf (
     vAddr_delay_1 <= vAddr;
     vAddr_delay_2 <= vAddr_delay_1;
     vAddr_delay_3 <= vAddr_delay_2;
-    if(when_RenderBuf_l381) begin
+    if(when_RenderBuf_l435) begin
       dBuf_0 <= vBuf_0;
       dBuf_1 <= vBuf_1;
       dBuf_2 <= vBuf_2;
@@ -6696,15 +6758,23 @@ module hng64_raster_RenderBuf (
       sF_f_colour <= rF_f_colour;
       sF_slot <= rF_slot;
       sF_miss <= rF_miss;
-      sPassRd[0] <= (((! bypass) && (bank[4 : 2] == 3'b000)) && _zz_sPassRd);
-      sPassRd[1] <= (((! bypass) && (bank[4 : 2] == 3'b001)) && _zz_sPassRd_2);
-      sPassRd[2] <= (((! bypass) && (bank[4 : 2] == 3'b010)) && _zz_sPassRd_4);
-      sPassRd[3] <= (((! bypass) && (bank[4 : 2] == 3'b011)) && _zz_sPassRd_6);
-      sPassRd[4] <= (((! bypass) && (bank[4 : 2] == 3'b100)) && _zz_sPassRd_8);
-      sPassRd[5] <= (((! bypass) && (bank[4 : 2] == 3'b101)) && _zz_sPassRd_10);
-      sPassRd[6] <= (((! bypass) && (bank[4 : 2] == 3'b110)) && _zz_sPassRd_12);
-      sPassRd[7] <= (((! bypass) && (bank[4 : 2] == 3'b111)) && _zz_sPassRd_14);
-      sPassBy <= passBy;
+      sPassRd[0] <= (((! bypass) && (bank[4 : 1] == 4'b0000)) && (bank[0] ? passRead_1 : passRead_0));
+      sPassRd[1] <= (((! bypass) && (bank[4 : 1] == 4'b0001)) && (bank[0] ? passRead_3 : passRead_2));
+      sPassRd[2] <= (((! bypass) && (bank[4 : 1] == 4'b0010)) && (bank[0] ? passRead_5 : passRead_4));
+      sPassRd[3] <= (((! bypass) && (bank[4 : 1] == 4'b0011)) && (bank[0] ? passRead_7 : passRead_6));
+      sPassRd[4] <= (((! bypass) && (bank[4 : 1] == 4'b0100)) && (bank[0] ? passRead_9 : passRead_8));
+      sPassRd[5] <= (((! bypass) && (bank[4 : 1] == 4'b0101)) && (bank[0] ? passRead_11 : passRead_10));
+      sPassRd[6] <= (((! bypass) && (bank[4 : 1] == 4'b0110)) && (bank[0] ? passRead_13 : passRead_12));
+      sPassRd[7] <= (((! bypass) && (bank[4 : 1] == 4'b0111)) && (bank[0] ? passRead_15 : passRead_14));
+      sPassRd[8] <= (((! bypass) && (bank[4 : 1] == 4'b1000)) && (bank[0] ? passRead_17 : passRead_16));
+      sPassRd[9] <= (((! bypass) && (bank[4 : 1] == 4'b1001)) && (bank[0] ? passRead_19 : passRead_18));
+      sPassRd[10] <= (((! bypass) && (bank[4 : 1] == 4'b1010)) && (bank[0] ? passRead_21 : passRead_20));
+      sPassRd[11] <= (((! bypass) && (bank[4 : 1] == 4'b1011)) && (bank[0] ? passRead_23 : passRead_22));
+      sPassRd[12] <= (((! bypass) && (bank[4 : 1] == 4'b1100)) && (bank[0] ? passRead_25 : passRead_24));
+      sPassRd[13] <= (((! bypass) && (bank[4 : 1] == 4'b1101)) && (bank[0] ? passRead_27 : passRead_26));
+      sPassRd[14] <= (((! bypass) && (bank[4 : 1] == 4'b1110)) && (bank[0] ? passRead_29 : passRead_28));
+      sPassRd[15] <= (((! bypass) && (bank[4 : 1] == 4'b1111)) && (bank[0] ? passRead_31 : passRead_30));
+      sPassBy <= {{(byL && ((_zz_sPassBy != tag) || (rF_f_z < _zz_sPassBy_1))),(byC && ((_zz_sPassBy_2 != tag) || (rF_f_z < _zz_sPassBy_3)))},(byS && ((_zz_sPassBy_4 != tag) || (rF_f_z < _zz_sPassBy_5)))};
       sWord <= {tag,rF_f_z};
     end
     if(sMove) begin
@@ -6717,7 +6787,7 @@ module hng64_raster_RenderBuf (
       cPass <= sPass;
       cWord <= sWord;
     end
-    fillSlotPrev <= fillRecs_io_pop_payload_slot;
+    fillSlotPrev <= recs_payload_slot;
     heldSlotPrev <= cF_slot;
     heldPxPrev <= cPx;
     if(cWrite) begin
@@ -6803,111 +6873,114 @@ module hng64_raster_RenderBuf (
       fData_6 <= 64'h0;
       fData_7 <= 64'h0;
     end
+    if(sMove) begin
+      cDiff <= (comb_fire ? (_zz_cDiff != cLineOf) : (_zz_cDiff != cLine));
+    end
     if(comb_fire) begin
       cLine <= cLineOf;
-      if(when_RenderBuf_l574) begin
+      if(when_RenderBuf_l640) begin
         cData_0[15 : 0] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_1) begin
+      if(when_RenderBuf_l640_1) begin
         cData_0[31 : 16] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_2) begin
+      if(when_RenderBuf_l640_2) begin
         cData_0[47 : 32] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_3) begin
+      if(when_RenderBuf_l640_3) begin
         cData_0[63 : 48] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_4) begin
+      if(when_RenderBuf_l640_4) begin
         cData_1[15 : 0] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_5) begin
+      if(when_RenderBuf_l640_5) begin
         cData_1[31 : 16] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_6) begin
+      if(when_RenderBuf_l640_6) begin
         cData_1[47 : 32] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_7) begin
+      if(when_RenderBuf_l640_7) begin
         cData_1[63 : 48] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_8) begin
+      if(when_RenderBuf_l640_8) begin
         cData_2[15 : 0] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_9) begin
+      if(when_RenderBuf_l640_9) begin
         cData_2[31 : 16] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_10) begin
+      if(when_RenderBuf_l640_10) begin
         cData_2[47 : 32] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_11) begin
+      if(when_RenderBuf_l640_11) begin
         cData_2[63 : 48] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_12) begin
+      if(when_RenderBuf_l640_12) begin
         cData_3[15 : 0] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_13) begin
+      if(when_RenderBuf_l640_13) begin
         cData_3[31 : 16] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_14) begin
+      if(when_RenderBuf_l640_14) begin
         cData_3[47 : 32] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_15) begin
+      if(when_RenderBuf_l640_15) begin
         cData_3[63 : 48] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_16) begin
+      if(when_RenderBuf_l640_16) begin
         cData_4[15 : 0] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_17) begin
+      if(when_RenderBuf_l640_17) begin
         cData_4[31 : 16] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_18) begin
+      if(when_RenderBuf_l640_18) begin
         cData_4[47 : 32] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_19) begin
+      if(when_RenderBuf_l640_19) begin
         cData_4[63 : 48] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_20) begin
+      if(when_RenderBuf_l640_20) begin
         cData_5[15 : 0] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_21) begin
+      if(when_RenderBuf_l640_21) begin
         cData_5[31 : 16] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_22) begin
+      if(when_RenderBuf_l640_22) begin
         cData_5[47 : 32] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_23) begin
+      if(when_RenderBuf_l640_23) begin
         cData_5[63 : 48] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_24) begin
+      if(when_RenderBuf_l640_24) begin
         cData_6[15 : 0] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_25) begin
+      if(when_RenderBuf_l640_25) begin
         cData_6[31 : 16] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_26) begin
+      if(when_RenderBuf_l640_26) begin
         cData_6[47 : 32] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_27) begin
+      if(when_RenderBuf_l640_27) begin
         cData_6[63 : 48] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_28) begin
+      if(when_RenderBuf_l640_28) begin
         cData_7[15 : 0] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_29) begin
+      if(when_RenderBuf_l640_29) begin
         cData_7[31 : 16] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_30) begin
+      if(when_RenderBuf_l640_30) begin
         cData_7[47 : 32] <= comb_payload_colour;
       end
-      if(when_RenderBuf_l574_31) begin
+      if(when_RenderBuf_l640_31) begin
         cData_7[63 : 48] <= comb_payload_colour;
       end
     end
-    if(when_RenderBuf_l586) begin
+    if(when_RenderBuf_l655) begin
       flushSlot <= 5'h0;
     end
-    if(when_RenderBuf_l593) begin
-      if(!when_RenderBuf_l594) begin
-        if(!when_RenderBuf_l596) begin
+    if(when_RenderBuf_l662) begin
+      if(!when_RenderBuf_l663) begin
+        if(!when_RenderBuf_l665) begin
           flushSlot <= (flushSlot + 5'h01);
         end
       end
@@ -6921,9 +6994,13 @@ module hng64_raster_RenderBuf (
       vBuf_5 <= {_zz_vBuf_5_2,_zz_vBuf_5_3};
       vBuf_6 <= {_zz_vBuf_6_2,_zz_vBuf_6_3};
       vBuf_7 <= {_zz_vBuf_7_2,_zz_vBuf_7_3};
-      vAddr <= {_zz_vAddr,_zz_vLeft_1[3 : 1]};
+      vAddr <= {_zz_vAddr_1,_zz_vAddr[3 : 1]};
       vRelease <= 1'b0;
       flushSlot <= (flushSlot + 5'h01);
+    end
+    if(when_RenderBuf_l686) begin
+      setV_0 <= 1'b0;
+      setV_1 <= 1'b0;
     end
   end
 
@@ -6974,9 +7051,6 @@ module hng64_raster_TexCache (
 
   wire                missQ_io_push_valid;
   wire       [18:0]   missQ_io_push_payload;
-  wire                frags_io_push_valid;
-  wire       [10:0]   frags_io_push_payload_line;
-  wire       [4:0]    frags_io_push_payload_off;
   wire                frags_io_pop_ready;
   wire                fill_io_push_valid;
   wire       [255:0]  fill_io_push_payload;
@@ -7020,14 +7094,21 @@ module hng64_raster_TexCache (
   wire       [4:0]    fill_io_occupancy;
   wire       [4:0]    fill_io_availability;
   wire       [18:0]   _zz_entryIdx;
-  wire       [9:0]    _zz_tagRam_0_port;
+  wire                _zz_tagRam_0_port;
+  wire                _zz__zz_tagQ_0;
+  wire                _zz_tagRam_1_port;
+  wire                _zz__zz_tagQ_1;
+  wire                _zz_newer_port;
+  wire                _zz__zz_newerQ;
+  wire       [18:0]   _zz_entryTag;
   wire       [9:0]    _zz_tagRam_0_port_1;
-  wire                _zz_tagRam_0_port_2;
-  wire       [9:0]    _zz_tagRam_1_port;
+  wire       [9:0]    _zz_tagRam_0_port_2;
+  wire                _zz_tagRam_0_port_3;
   wire       [9:0]    _zz_tagRam_1_port_1;
-  wire                _zz_tagRam_1_port_2;
-  wire       [0:0]    _zz_newer_port;
-  wire                _zz_newer_port_1;
+  wire       [9:0]    _zz_tagRam_1_port_2;
+  wire                _zz_tagRam_1_port_3;
+  wire       [0:0]    _zz_newer_port_1;
+  wire                _zz_newer_port_2;
   wire       [4:0]    _zz_credits;
   wire       [4:0]    _zz_credits_1;
   wire       [0:0]    _zz_credits_2;
@@ -7103,8 +7184,15 @@ module hng64_raster_TexCache (
   reg        [4:0]    entry_rData_off1;
   wire                when_Stream_l477;
   wire                entry_fire;
+  reg                 loaded;
+  wire       [9:0]    _zz_tagQ_0;
+  reg        [9:0]    _zz_tagQ_0_1;
   wire       [9:0]    tagQ_0;
+  wire       [9:0]    _zz_tagQ_1;
+  reg        [9:0]    _zz_tagQ_1_1;
   wire       [9:0]    tagQ_1;
+  wire                _zz_newerQ;
+  reg                 _zz_newerQ_1;
   wire                newerQ;
   reg                 lastWrValid;
   reg        [9:0]    lastWrIdx;
@@ -7116,16 +7204,85 @@ module hng64_raster_TexCache (
   wire       [23:0]   ba;
   wire       [9:0]    idx;
   wire       [9:0]    tag;
+  reg                 useLast_0;
+  reg                 useLast_1;
+  reg                 hitLast_0;
+  reg                 hitLast_1;
   wire                hits_0;
   wire                hits_1;
   wire                miss;
   wire                victim;
   wire                way;
   wire                consume;
+  wire                judged_valid;
+  reg                 judged_ready;
+  wire       [8:0]    judged_payload_g_f_x;
+  wire       [8:0]    judged_payload_g_f_y;
+  wire       [29:0]   judged_payload_g_f_z;
+  wire       [23:0]   judged_payload_g_f_addr;
+  wire                judged_payload_g_f_nib;
+  wire       [7:0]    judged_payload_g_f_light;
+  wire                judged_payload_g_f_flat;
+  wire                judged_payload_g_f_blend;
+  wire                judged_payload_g_f_tex4bpp;
+  wire       [15:0]   judged_payload_g_f_pal;
+  wire                judged_payload_g_two;
+  wire       [29:0]   judged_payload_g_z1;
+  wire       [7:0]    judged_payload_g_light1;
+  wire                judged_payload_g_nib1;
+  wire       [4:0]    judged_payload_g_off1;
+  wire       [10:0]   judged_payload_line;
+  wire       [4:0]    judged_payload_off;
+  wire                judged_payload_miss;
+  wire                judgedQ_valid;
+  wire                judgedQ_ready;
+  wire       [8:0]    judgedQ_payload_g_f_x;
+  wire       [8:0]    judgedQ_payload_g_f_y;
+  wire       [29:0]   judgedQ_payload_g_f_z;
+  wire       [23:0]   judgedQ_payload_g_f_addr;
+  wire                judgedQ_payload_g_f_nib;
+  wire       [7:0]    judgedQ_payload_g_f_light;
+  wire                judgedQ_payload_g_f_flat;
+  wire                judgedQ_payload_g_f_blend;
+  wire                judgedQ_payload_g_f_tex4bpp;
+  wire       [15:0]   judgedQ_payload_g_f_pal;
+  wire                judgedQ_payload_g_two;
+  wire       [29:0]   judgedQ_payload_g_z1;
+  wire       [7:0]    judgedQ_payload_g_light1;
+  wire                judgedQ_payload_g_nib1;
+  wire       [4:0]    judgedQ_payload_g_off1;
+  wire       [10:0]   judgedQ_payload_line;
+  wire       [4:0]    judgedQ_payload_off;
+  wire                judgedQ_payload_miss;
+  reg                 judged_rValid;
+  reg        [8:0]    judged_rData_g_f_x;
+  reg        [8:0]    judged_rData_g_f_y;
+  reg        [29:0]   judged_rData_g_f_z;
+  reg        [23:0]   judged_rData_g_f_addr;
+  reg                 judged_rData_g_f_nib;
+  reg        [7:0]    judged_rData_g_f_light;
+  reg                 judged_rData_g_f_flat;
+  reg                 judged_rData_g_f_blend;
+  reg                 judged_rData_g_f_tex4bpp;
+  reg        [15:0]   judged_rData_g_f_pal;
+  reg                 judged_rData_g_two;
+  reg        [29:0]   judged_rData_g_z1;
+  reg        [7:0]    judged_rData_g_light1;
+  reg                 judged_rData_g_nib1;
+  reg        [4:0]    judged_rData_g_off1;
+  reg        [10:0]   judged_rData_line;
+  reg        [4:0]    judged_rData_off;
+  reg                 judged_rData_miss;
+  wire                when_Stream_l477_1;
   wire                canGo;
   wire                tagRd_fire;
   wire                allocate;
-  wire                when_TexCache_l96;
+  wire       [9:0]    entryTag;
+  wire                _zz_useLast_0;
+  wire                _zz_useLast_0_1;
+  wire                _zz_useLast_1;
+  wire                _zz_useLast_1_1;
+  wire                when_TexCache_l127;
   wire                missQ_io_pop_translated_valid;
   wire                missQ_io_pop_translated_ready;
   wire       [27:0]   missQ_io_pop_translated_payload;
@@ -7133,7 +7290,7 @@ module hng64_raster_TexCache (
   reg        [63:0]   gather_1;
   reg        [63:0]   gather_2;
   reg        [1:0]    gBeat;
-  wire                when_TexCache_l115;
+  wire                when_TexCache_l146;
   wire       [3:0]    _zz_7;
   reg                 filled;
   wire                filling;
@@ -7198,7 +7355,7 @@ module hng64_raster_TexCache (
   reg        [10:0]   go_rData_line;
   reg        [4:0]    go_rData_off;
   reg                 go_rData_miss;
-  wire                when_Stream_l477_1;
+  wire                when_Stream_l477_2;
   wire       [63:0]   rdQ_0;
   wire       [63:0]   rdQ_1;
   wire       [63:0]   rdQ_2;
@@ -7261,7 +7418,7 @@ module hng64_raster_TexCache (
   reg        [4:0]    rd_map_rData_g_off1;
   reg        [7:0]    rd_map_rData_texel0;
   reg        [7:0]    rd_map_rData_texel1;
-  wire                when_Stream_l477_2;
+  wire                when_Stream_l477_3;
   wire                texeled_map_valid;
   reg                 texeled_map_ready;
   wire       [8:0]    texeled_map_payload_t_g_f_x;
@@ -7324,7 +7481,7 @@ module hng64_raster_TexCache (
   reg        [7:0]    texeled_map_rData_t_texel1;
   reg                 texeled_map_rData_on0;
   reg                 texeled_map_rData_on1;
-  wire                when_Stream_l477_3;
+  wire                when_Stream_l477_4;
   wire                when_Stream_l581;
   reg                 out1_valid;
   wire                out1_ready;
@@ -7359,6 +7516,7 @@ module hng64_raster_TexCache (
   reg [63:0] dataRam_3 [0:2047];
 
   assign _zz_entryIdx = {entry_payload_f_addr[23 : 13],entry_payload_f_addr[9 : 2]};
+  assign _zz_entryTag = {entry_payload_f_addr[23 : 13],entry_payload_f_addr[9 : 2]};
   assign _zz_credits = (credits - _zz_credits_1);
   assign _zz_credits_2 = allocate;
   assign _zz_credits_1 = {4'd0, _zz_credits_2};
@@ -7366,14 +7524,17 @@ module hng64_raster_TexCache (
   assign _zz_credits_3 = {4'd0, _zz_credits_4};
   assign _zz_missQ_io_pop_translated_payload_1 = {missQ_io_pop_payload,5'h0};
   assign _zz_missQ_io_pop_translated_payload = {4'd0, _zz_missQ_io_pop_translated_payload_1};
-  assign _zz_tagRam_0_port = (clearing ? clearIdx[9 : 0] : idx);
-  assign _zz_tagRam_0_port_1 = (clearing ? 10'h0 : tag);
-  assign _zz_tagRam_0_port_2 = (clearing || (allocate && (way == 1'b0)));
-  assign _zz_tagRam_1_port = (clearing ? clearIdx[9 : 0] : idx);
-  assign _zz_tagRam_1_port_1 = (clearing ? 10'h0 : tag);
-  assign _zz_tagRam_1_port_2 = (clearing || (allocate && (way == 1'b1)));
-  assign _zz_newer_port = way;
-  assign _zz_newer_port_1 = (tagRd_fire && (! tagRd_payload_f_flat));
+  assign _zz__zz_tagQ_0 = 1'b1;
+  assign _zz_tagRam_0_port_1 = (clearing ? clearIdx[9 : 0] : idx);
+  assign _zz_tagRam_0_port_2 = (clearing ? 10'h0 : tag);
+  assign _zz_tagRam_0_port_3 = (clearing || (allocate && (way == 1'b0)));
+  assign _zz__zz_tagQ_1 = 1'b1;
+  assign _zz_tagRam_1_port_1 = (clearing ? clearIdx[9 : 0] : idx);
+  assign _zz_tagRam_1_port_2 = (clearing ? 10'h0 : tag);
+  assign _zz_tagRam_1_port_3 = (clearing || (allocate && (way == 1'b1)));
+  assign _zz__zz_newerQ = 1'b1;
+  assign _zz_newer_port_1 = way;
+  assign _zz_newer_port_2 = (tagRd_fire && (! tagRd_payload_f_flat));
   assign _zz_dataRam_0_port = fill_io_pop_payload[63 : 0];
   assign _zz_dataRam_1_port = fill_io_pop_payload[127 : 64];
   assign _zz_dataRam_2_port = fill_io_pop_payload[191 : 128];
@@ -7383,38 +7544,38 @@ module hng64_raster_TexCache (
   assign _zz_rd_map_payload_texel0_2 = rd_payload_off[2 : 0];
   assign _zz_rd_map_payload_texel1_2 = rd_payload_g_off1[2 : 0];
   always @(posedge clk) begin
-    if(entry_fire) begin
+    if(_zz__zz_tagQ_0) begin
       tagRam_0_spinal_port0 <= tagRam_0[entryIdx];
     end
   end
 
   always @(posedge clk) begin
-    if(_zz_tagRam_0_port_2) begin
-      tagRam_0[_zz_tagRam_0_port] <= _zz_tagRam_0_port_1;
+    if(_zz_tagRam_0_port_3) begin
+      tagRam_0[_zz_tagRam_0_port_1] <= _zz_tagRam_0_port_2;
     end
   end
 
   always @(posedge clk) begin
-    if(entry_fire) begin
+    if(_zz__zz_tagQ_1) begin
       tagRam_1_spinal_port0 <= tagRam_1[entryIdx];
     end
   end
 
   always @(posedge clk) begin
-    if(_zz_tagRam_1_port_2) begin
-      tagRam_1[_zz_tagRam_1_port] <= _zz_tagRam_1_port_1;
+    if(_zz_tagRam_1_port_3) begin
+      tagRam_1[_zz_tagRam_1_port_1] <= _zz_tagRam_1_port_2;
     end
   end
 
   always @(posedge clk) begin
-    if(entry_fire) begin
+    if(_zz__zz_newerQ) begin
       newer_spinal_port0 <= newer[entryIdx];
     end
   end
 
   always @(posedge clk) begin
-    if(_zz_newer_port_1) begin
-      newer[idx] <= _zz_newer_port;
+    if(_zz_newer_port_2) begin
+      newer[idx] <= _zz_newer_port_1;
     end
   end
 
@@ -7480,26 +7641,26 @@ module hng64_raster_TexCache (
     .reset           (reset                        )  //i
   );
   hng64_raster_StreamFifo_3 frags (
-    .io_push_valid               (frags_io_push_valid                ), //i
+    .io_push_valid               (judgedQ_valid                      ), //i
     .io_push_ready               (frags_io_push_ready                ), //o
-    .io_push_payload_g_f_x       (tagRd_payload_f_x[8:0]             ), //i
-    .io_push_payload_g_f_y       (tagRd_payload_f_y[8:0]             ), //i
-    .io_push_payload_g_f_z       (tagRd_payload_f_z[29:0]            ), //i
-    .io_push_payload_g_f_addr    (tagRd_payload_f_addr[23:0]         ), //i
-    .io_push_payload_g_f_nib     (tagRd_payload_f_nib                ), //i
-    .io_push_payload_g_f_light   (tagRd_payload_f_light[7:0]         ), //i
-    .io_push_payload_g_f_flat    (tagRd_payload_f_flat               ), //i
-    .io_push_payload_g_f_blend   (tagRd_payload_f_blend              ), //i
-    .io_push_payload_g_f_tex4bpp (tagRd_payload_f_tex4bpp            ), //i
-    .io_push_payload_g_f_pal     (tagRd_payload_f_pal[15:0]          ), //i
-    .io_push_payload_g_two       (tagRd_payload_two                  ), //i
-    .io_push_payload_g_z1        (tagRd_payload_z1[29:0]             ), //i
-    .io_push_payload_g_light1    (tagRd_payload_light1[7:0]          ), //i
-    .io_push_payload_g_nib1      (tagRd_payload_nib1                 ), //i
-    .io_push_payload_g_off1      (tagRd_payload_off1[4:0]            ), //i
-    .io_push_payload_line        (frags_io_push_payload_line[10:0]   ), //i
-    .io_push_payload_off         (frags_io_push_payload_off[4:0]     ), //i
-    .io_push_payload_miss        (miss                               ), //i
+    .io_push_payload_g_f_x       (judgedQ_payload_g_f_x[8:0]         ), //i
+    .io_push_payload_g_f_y       (judgedQ_payload_g_f_y[8:0]         ), //i
+    .io_push_payload_g_f_z       (judgedQ_payload_g_f_z[29:0]        ), //i
+    .io_push_payload_g_f_addr    (judgedQ_payload_g_f_addr[23:0]     ), //i
+    .io_push_payload_g_f_nib     (judgedQ_payload_g_f_nib            ), //i
+    .io_push_payload_g_f_light   (judgedQ_payload_g_f_light[7:0]     ), //i
+    .io_push_payload_g_f_flat    (judgedQ_payload_g_f_flat           ), //i
+    .io_push_payload_g_f_blend   (judgedQ_payload_g_f_blend          ), //i
+    .io_push_payload_g_f_tex4bpp (judgedQ_payload_g_f_tex4bpp        ), //i
+    .io_push_payload_g_f_pal     (judgedQ_payload_g_f_pal[15:0]      ), //i
+    .io_push_payload_g_two       (judgedQ_payload_g_two              ), //i
+    .io_push_payload_g_z1        (judgedQ_payload_g_z1[29:0]         ), //i
+    .io_push_payload_g_light1    (judgedQ_payload_g_light1[7:0]      ), //i
+    .io_push_payload_g_nib1      (judgedQ_payload_g_nib1             ), //i
+    .io_push_payload_g_off1      (judgedQ_payload_g_off1[4:0]        ), //i
+    .io_push_payload_line        (judgedQ_payload_line[10:0]         ), //i
+    .io_push_payload_off         (judgedQ_payload_off[4:0]           ), //i
+    .io_push_payload_miss        (judgedQ_payload_miss               ), //i
     .io_pop_valid                (frags_io_pop_valid                 ), //o
     .io_pop_ready                (frags_io_pop_ready                 ), //i
     .io_pop_payload_g_f_x        (frags_io_pop_payload_g_f_x[8:0]    ), //o
@@ -7628,27 +7789,79 @@ module hng64_raster_TexCache (
   assign tagRd_payload_nib1 = entry_rData_nib1;
   assign tagRd_payload_off1 = entry_rData_off1;
   assign entry_fire = (entry_valid && entry_ready);
-  assign tagQ_0 = tagRam_0_spinal_port0;
-  assign tagQ_1 = tagRam_1_spinal_port0;
-  assign newerQ = newer_spinal_port0[0];
+  assign _zz_tagQ_0 = tagRam_0_spinal_port0;
+  assign tagQ_0 = (loaded ? _zz_tagQ_0 : _zz_tagQ_0_1);
+  assign _zz_tagQ_1 = tagRam_1_spinal_port0;
+  assign tagQ_1 = (loaded ? _zz_tagQ_1 : _zz_tagQ_1_1);
+  assign _zz_newerQ = newer_spinal_port0[0];
+  assign newerQ = (loaded ? _zz_newerQ : _zz_newerQ_1);
   assign ba = {{tagRd_payload_f_addr[23 : 13],tagRd_payload_f_addr[9 : 2]},{tagRd_payload_f_addr[12 : 10],tagRd_payload_f_addr[1 : 0]}};
   assign idx = ba[14 : 5];
   assign tag = {1'b1,ba[23 : 15]};
-  assign hits_0 = ((((lastWrValid && (lastWrIdx == idx)) && (lastWrWay == 1'b0)) ? lastWrTag : tagQ_0) == tag);
-  assign hits_1 = ((((lastWrValid && (lastWrIdx == idx)) && (lastWrWay == 1'b1)) ? lastWrTag : tagQ_1) == tag);
+  assign hits_0 = (hitLast_0 || ((! useLast_0) && (tagQ_0 == tag)));
+  assign hits_1 = (hitLast_1 || ((! useLast_1) && (tagQ_1 == tag)));
   assign miss = (((! tagRd_payload_f_flat) && (! hits_0)) && (! hits_1));
   assign victim = (! ((lastUseIdx == idx) ? lastUseWay : newerQ));
   assign way = (miss ? victim : hits_1);
-  assign canGo = (frags_io_push_ready && ((! miss) || (missQ_io_push_ready && (credits != 5'h0))));
+  always @(*) begin
+    judged_ready = judgedQ_ready;
+    if(when_Stream_l477_1) begin
+      judged_ready = 1'b1;
+    end
+  end
+
+  assign when_Stream_l477_1 = (! judgedQ_valid);
+  assign judgedQ_valid = judged_rValid;
+  assign judgedQ_payload_g_f_x = judged_rData_g_f_x;
+  assign judgedQ_payload_g_f_y = judged_rData_g_f_y;
+  assign judgedQ_payload_g_f_z = judged_rData_g_f_z;
+  assign judgedQ_payload_g_f_addr = judged_rData_g_f_addr;
+  assign judgedQ_payload_g_f_nib = judged_rData_g_f_nib;
+  assign judgedQ_payload_g_f_light = judged_rData_g_f_light;
+  assign judgedQ_payload_g_f_flat = judged_rData_g_f_flat;
+  assign judgedQ_payload_g_f_blend = judged_rData_g_f_blend;
+  assign judgedQ_payload_g_f_tex4bpp = judged_rData_g_f_tex4bpp;
+  assign judgedQ_payload_g_f_pal = judged_rData_g_f_pal;
+  assign judgedQ_payload_g_two = judged_rData_g_two;
+  assign judgedQ_payload_g_z1 = judged_rData_g_z1;
+  assign judgedQ_payload_g_light1 = judged_rData_g_light1;
+  assign judgedQ_payload_g_nib1 = judged_rData_g_nib1;
+  assign judgedQ_payload_g_off1 = judged_rData_g_off1;
+  assign judgedQ_payload_line = judged_rData_line;
+  assign judgedQ_payload_off = judged_rData_off;
+  assign judgedQ_payload_miss = judged_rData_miss;
+  assign judgedQ_ready = frags_io_push_ready;
+  assign canGo = (judged_ready && ((! miss) || (missQ_io_push_ready && (credits != 5'h0))));
   assign tagRd_ready = canGo;
-  assign frags_io_push_valid = (tagRd_valid && canGo);
-  assign frags_io_push_payload_line = {way,idx};
-  assign frags_io_push_payload_off = ba[4 : 0];
+  assign judged_valid = (tagRd_valid && canGo);
+  assign judged_payload_g_f_x = tagRd_payload_f_x;
+  assign judged_payload_g_f_y = tagRd_payload_f_y;
+  assign judged_payload_g_f_z = tagRd_payload_f_z;
+  assign judged_payload_g_f_addr = tagRd_payload_f_addr;
+  assign judged_payload_g_f_nib = tagRd_payload_f_nib;
+  assign judged_payload_g_f_light = tagRd_payload_f_light;
+  assign judged_payload_g_f_flat = tagRd_payload_f_flat;
+  assign judged_payload_g_f_blend = tagRd_payload_f_blend;
+  assign judged_payload_g_f_tex4bpp = tagRd_payload_f_tex4bpp;
+  assign judged_payload_g_f_pal = tagRd_payload_f_pal;
+  assign judged_payload_g_two = tagRd_payload_two;
+  assign judged_payload_g_z1 = tagRd_payload_z1;
+  assign judged_payload_g_light1 = tagRd_payload_light1;
+  assign judged_payload_g_nib1 = tagRd_payload_nib1;
+  assign judged_payload_g_off1 = tagRd_payload_off1;
+  assign judged_payload_line = {way,idx};
+  assign judged_payload_off = ba[4 : 0];
+  assign judged_payload_miss = miss;
   assign missQ_io_push_valid = ((tagRd_valid && canGo) && miss);
   assign missQ_io_push_payload = ba[23 : 5];
   assign tagRd_fire = (tagRd_valid && tagRd_ready);
   assign allocate = (tagRd_fire && miss);
-  assign when_TexCache_l96 = (tagRd_fire && (! tagRd_payload_f_flat));
+  assign entryTag = {1'b1,_zz_entryTag[18 : 10]};
+  assign _zz_useLast_0 = (idx == entryIdx);
+  assign _zz_useLast_0_1 = ((lastWrValid && (lastWrIdx == entryIdx)) && (lastWrWay == 1'b0));
+  assign _zz_useLast_1 = (idx == entryIdx);
+  assign _zz_useLast_1_1 = ((lastWrValid && (lastWrIdx == entryIdx)) && (lastWrWay == 1'b1));
+  assign when_TexCache_l127 = (tagRd_fire && (! tagRd_payload_f_flat));
   assign missQ_io_pop_translated_valid = missQ_io_pop_valid;
   assign missQ_io_pop_translated_payload = (io_texBase + _zz_missQ_io_pop_translated_payload);
   assign io_rdAddr_valid = missQ_io_pop_translated_valid;
@@ -7656,7 +7869,7 @@ module hng64_raster_TexCache (
   assign io_rdAddr_payload = missQ_io_pop_translated_payload;
   assign fill_io_push_valid = (io_rdData_valid && (gBeat == 2'b11));
   assign fill_io_push_payload = {{{io_rdData_payload,gather_2},gather_1},gather_0};
-  assign when_TexCache_l115 = (gBeat != 2'b11);
+  assign when_TexCache_l146 = (gBeat != 2'b11);
   assign _zz_7 = ({3'd0,1'b1} <<< gBeat);
   assign filling = ((((! filled) && frags_io_pop_valid) && frags_io_pop_payload_miss) && fill_io_pop_valid);
   assign consume = filling;
@@ -7684,12 +7897,12 @@ module hng64_raster_TexCache (
   assign go_fire = (go_valid && go_ready);
   always @(*) begin
     go_ready = rd_ready;
-    if(when_Stream_l477_1) begin
+    if(when_Stream_l477_2) begin
       go_ready = 1'b1;
     end
   end
 
-  assign when_Stream_l477_1 = (! rd_valid);
+  assign when_Stream_l477_2 = (! rd_valid);
   assign rd_valid = go_rValid;
   assign rd_payload_g_f_x = go_rData_g_f_x;
   assign rd_payload_g_f_y = go_rData_g_f_y;
@@ -7736,12 +7949,12 @@ module hng64_raster_TexCache (
   assign rd_map_payload_texel1 = _zz_rd_map_payload_texel1_1;
   always @(*) begin
     rd_map_ready = texeled_ready;
-    if(when_Stream_l477_2) begin
+    if(when_Stream_l477_3) begin
       rd_map_ready = 1'b1;
     end
   end
 
-  assign when_Stream_l477_2 = (! texeled_valid);
+  assign when_Stream_l477_3 = (! texeled_valid);
   assign texeled_valid = rd_map_rValid;
   assign texeled_payload_g_f_x = rd_map_rData_g_f_x;
   assign texeled_payload_g_f_y = rd_map_rData_g_f_y;
@@ -7783,12 +7996,12 @@ module hng64_raster_TexCache (
   assign texeled_map_payload_on1 = (texeled_payload_g_two && (texeled_payload_g_f_flat || (texeled_payload_g_f_tex4bpp ? (texeled_payload_g_nib1 ? (texeled_payload_texel1[7 : 4] != 4'b0000) : (texeled_payload_texel1[3 : 0] != 4'b0000)) : (texeled_payload_texel1 != 8'h0))));
   always @(*) begin
     texeled_map_ready = shown_ready;
-    if(when_Stream_l477_3) begin
+    if(when_Stream_l477_4) begin
       texeled_map_ready = 1'b1;
     end
   end
 
-  assign when_Stream_l477_3 = (! shown_valid);
+  assign when_Stream_l477_4 = (! shown_valid);
   assign shown_valid = texeled_map_rValid;
   assign shown_payload_t_g_f_x = texeled_map_rData_t_g_f_x;
   assign shown_payload_t_g_f_y = texeled_map_rData_t_g_f_y;
@@ -7882,15 +8095,17 @@ module hng64_raster_TexCache (
   assign io_o_payload_texel = (second ? shown_payload_t_texel1 : shown_payload_t_texel0);
   assign out1_ready = (io_o_ready && (second || (! shown_payload_on1)));
   assign io_o_fire = (io_o_valid && io_o_ready);
-  assign io_busy = (((((((clearing || tagRd_valid) || (frags_io_occupancy != 9'h0)) || rd_valid) || texeled_valid) || shown_valid) || (missQ_io_occupancy != 4'b0000)) || (fill_io_occupancy != 5'h0));
+  assign io_busy = ((((((((clearing || tagRd_valid) || judgedQ_valid) || (frags_io_occupancy != 9'h0)) || rd_valid) || texeled_valid) || shown_valid) || (missQ_io_occupancy != 4'b0000)) || (fill_io_occupancy != 5'h0));
   always @(posedge clk) begin
     if(reset) begin
       clearIdx <= 11'h0;
       entry_rValid <= 1'b0;
+      loaded <= 1'b0;
       lastWrValid <= 1'b0;
       lastUseIdx <= 10'h0;
       lastUseWay <= 1'b0;
       credits <= 5'h10;
+      judged_rValid <= 1'b0;
       gBeat <= 2'b00;
       filled <= 1'b0;
       go_rValid <= 1'b0;
@@ -7904,10 +8119,24 @@ module hng64_raster_TexCache (
       if(entry_ready) begin
         entry_rValid <= entry_valid;
       end
+      loaded <= entry_fire;
+      `ifndef SYNTHESIS
+        `ifdef FORMAL
+          assert((! (tagRd_valid && (|{(hits_1 != ((((lastWrValid && (lastWrIdx == idx)) && (lastWrWay == 1'b1)) ? lastWrTag : tagQ_1) == tag)),(hits_0 != ((((lastWrValid && (lastWrIdx == idx)) && (lastWrWay == 1'b0)) ? lastWrTag : tagQ_0) == tag))})))); // TexCache.scala:L85
+        `else
+          if(!(! (tagRd_valid && (|{(hits_1 != ((((lastWrValid && (lastWrIdx == idx)) && (lastWrWay == 1'b1)) ? lastWrTag : tagQ_1) == tag)),(hits_0 != ((((lastWrValid && (lastWrIdx == idx)) && (lastWrWay == 1'b0)) ? lastWrTag : tagQ_0) == tag))})))) begin
+            $display("FAILURE TexCache: a hit differs from the tags"); // TexCache.scala:L85
+            $finish;
+          end
+        `endif
+      `endif
+      if(judged_ready) begin
+        judged_rValid <= judged_valid;
+      end
       if(allocate) begin
         lastWrValid <= 1'b1;
       end
-      if(when_TexCache_l96) begin
+      if(when_TexCache_l127) begin
         lastUseIdx <= idx;
         lastUseWay <= way;
       end
@@ -7957,13 +8186,48 @@ module hng64_raster_TexCache (
       entry_rData_nib1 <= entry_payload_nib1;
       entry_rData_off1 <= entry_payload_off1;
     end
+    if(loaded) begin
+      _zz_tagQ_0_1 <= _zz_tagQ_0;
+    end
+    if(loaded) begin
+      _zz_tagQ_1_1 <= _zz_tagQ_1;
+    end
+    if(loaded) begin
+      _zz_newerQ_1 <= _zz_newerQ;
+    end
+    if(judged_ready) begin
+      judged_rData_g_f_x <= judged_payload_g_f_x;
+      judged_rData_g_f_y <= judged_payload_g_f_y;
+      judged_rData_g_f_z <= judged_payload_g_f_z;
+      judged_rData_g_f_addr <= judged_payload_g_f_addr;
+      judged_rData_g_f_nib <= judged_payload_g_f_nib;
+      judged_rData_g_f_light <= judged_payload_g_f_light;
+      judged_rData_g_f_flat <= judged_payload_g_f_flat;
+      judged_rData_g_f_blend <= judged_payload_g_f_blend;
+      judged_rData_g_f_tex4bpp <= judged_payload_g_f_tex4bpp;
+      judged_rData_g_f_pal <= judged_payload_g_f_pal;
+      judged_rData_g_two <= judged_payload_g_two;
+      judged_rData_g_z1 <= judged_payload_g_z1;
+      judged_rData_g_light1 <= judged_payload_g_light1;
+      judged_rData_g_nib1 <= judged_payload_g_nib1;
+      judged_rData_g_off1 <= judged_payload_g_off1;
+      judged_rData_line <= judged_payload_line;
+      judged_rData_off <= judged_payload_off;
+      judged_rData_miss <= judged_payload_miss;
+    end
+    if(entry_fire) begin
+      useLast_0 <= (allocate ? (_zz_useLast_0 && (way == 1'b0)) : _zz_useLast_0_1);
+      hitLast_0 <= (allocate ? ((_zz_useLast_0 && (way == 1'b0)) && (tag == entryTag)) : (_zz_useLast_0_1 && (lastWrTag == entryTag)));
+      useLast_1 <= (allocate ? (_zz_useLast_1 && (way == 1'b1)) : _zz_useLast_1_1);
+      hitLast_1 <= (allocate ? ((_zz_useLast_1 && (way == 1'b1)) && (tag == entryTag)) : (_zz_useLast_1_1 && (lastWrTag == entryTag)));
+    end
     if(allocate) begin
       lastWrIdx <= idx;
       lastWrTag <= tag;
       lastWrWay <= way;
     end
     if(io_rdData_valid) begin
-      if(when_TexCache_l115) begin
+      if(when_TexCache_l146) begin
         if(_zz_7[0]) begin
           gather_0 <= io_rdData_payload;
         end
@@ -14070,6 +14334,8 @@ module hng64_raster_SpanSplit (
   wire       [66:0]   q_io_pop_payload_attr;
   wire       [4:0]    q_io_occupancy;
   wire       [4:0]    q_io_availability;
+  wire       [9:0]    _zz__zz_io_i_map_payload_whole;
+  wire       [9:0]    _zz__zz_io_i_map_payload_whole_1;
   wire       [4:0]    _zz_io_i_map_payload_first;
   wire       [3:0]    _zz_io_i_map_payload_first_1;
   wire       [35:0]   _zz_l_map_payload_m_v_0;
@@ -14120,7 +14386,7 @@ module hng64_raster_SpanSplit (
   wire       [2:0]    _zz_farZ_1;
   wire       [25:0]   _zz_z10;
   reg        [8:0]    _zz_io_i_map_payload_s_x1;
-  wire       [8:0]    _zz_io_i_map_payload_whole;
+  wire       [9:0]    _zz_io_i_map_payload_whole;
   wire                io_i_map_valid;
   reg                 io_i_map_ready;
   wire       [8:0]    io_i_map_payload_s_x0;
@@ -14347,7 +14613,7 @@ module hng64_raster_SpanSplit (
   wire       [29:0]   piece_payload_z;
   wire                piece_payload_farOn;
   wire                last;
-  wire                when_SpanSplit_l67;
+  wire                when_SpanSplit_l70;
   wire                b_fire;
   wire                piece_fire;
   wire                rd_valid;
@@ -14561,6 +14827,8 @@ module hng64_raster_SpanSplit (
   (* ramstyle = "M10K" *) reg [9:0] _zz_19 [0:2047];
   (* ramstyle = "M10K" *) reg [9:0] _zz_22 [0:2047];
 
+  assign _zz__zz_io_i_map_payload_whole = {1'd0, io_i_payload_x1};
+  assign _zz__zz_io_i_map_payload_whole_1 = {1'd0, io_i_payload_x0};
   assign _zz_io_i_map_payload_first_1 = io_i_payload_x0[3 : 0];
   assign _zz_io_i_map_payload_first = {1'd0, _zz_io_i_map_payload_first_1};
   assign _zz_l_map_payload_m_v_0 = ($signed(_zz_l_map_payload_m_v_0_1) * $signed(l_payload_s_dx_v_0));
@@ -14757,10 +15025,10 @@ module hng64_raster_SpanSplit (
     endcase
   end
 
-  assign _zz_io_i_map_payload_whole = ((io_i_payload_x1 < io_i_payload_x0) ? io_i_payload_x0 : io_i_payload_x1);
+  assign _zz_io_i_map_payload_whole = (_zz__zz_io_i_map_payload_whole - _zz__zz_io_i_map_payload_whole_1);
   always @(*) begin
     _zz_io_i_map_payload_s_x1 = io_i_payload_x1;
-    _zz_io_i_map_payload_s_x1 = _zz_io_i_map_payload_whole;
+    _zz_io_i_map_payload_s_x1 = (_zz_io_i_map_payload_whole[9] ? io_i_payload_x0 : io_i_payload_x1);
   end
 
   assign io_i_map_valid = io_i_valid;
@@ -14780,7 +15048,7 @@ module hng64_raster_SpanSplit (
   assign io_i_map_payload_s_dx_v_4 = io_i_payload_dx_v_4;
   assign io_i_map_payload_s_attr = io_i_payload_attr;
   assign io_i_map_payload_first = (5'h10 - _zz_io_i_map_payload_first);
-  assign io_i_map_payload_whole = (_zz_io_i_map_payload_whole - io_i_payload_x0);
+  assign io_i_map_payload_whole = (_zz_io_i_map_payload_whole[9] ? 9'h0 : _zz_io_i_map_payload_whole[8 : 0]);
   always @(*) begin
     io_i_map_ready = l_ready;
     if(when_Stream_l477) begin
@@ -14913,7 +15181,7 @@ module hng64_raster_SpanSplit (
   assign piece_payload_s_x0 = r_s_x0;
   always @(*) begin
     piece_payload_s_x1 = r_s_x1;
-    if(when_SpanSplit_l67) begin
+    if(when_SpanSplit_l70) begin
       piece_payload_s_x1 = {r_s_x0[8 : 4],4'b1111};
     end
   end
@@ -14930,7 +15198,7 @@ module hng64_raster_SpanSplit (
   assign piece_payload_s_dx_v_3 = r_s_dx_v_3;
   assign piece_payload_s_dx_v_4 = r_s_dx_v_4;
   assign piece_payload_s_attr = r_s_attr;
-  assign when_SpanSplit_l67 = (! last);
+  assign when_SpanSplit_l70 = (! last);
   assign piece_payload_z = (r_s_dx_v_0[29] ? _zz_piece_payload_z : r_s_p_v_0);
   assign piece_payload_farOn = io_farOn;
   assign b_ready = ((! running) || (piece_ready && last));
@@ -15390,6 +15658,7 @@ module hng64_raster_SpanWalker (
   wire       [8:0]    _zz_io_o_payload_x0;
   wire       [8:0]    _zz_io_o_payload_x1;
   wire       [8:0]    _zz_io_o_payload_y;
+  wire       [12:0]   _zz_emitRightN;
   wire       [50:0]   _zz_bma_0;
   wire       [50:0]   _zz_bma_0_1;
   wire       [50:0]   _zz_bma_0_2;
@@ -15426,66 +15695,35 @@ module hng64_raster_SpanWalker (
   wire       [50:0]   _zz__zz_aK_3_1_1;
   wire       [50:0]   _zz__zz_aK_3_2;
   wire       [50:0]   _zz__zz_aK_3_2_1;
-  wire       [13:0]   _zz__zz_bS;
-  wire       [13:0]   _zz__zz_bS_1;
   wire       [13:0]   _zz__zz_bE;
   wire       [13:0]   _zz__zz_bE_1;
+  wire       [13:0]   _zz__zz_bE_2;
   wire       [50:0]   _zz_leftEdge_e_0;
   wire       [50:0]   _zz_leftEdge_e_0_1;
   wire       [50:0]   _zz_leftEdge_e_1;
   wire       [50:0]   _zz_leftEdge_e_1_1;
   wire       [50:0]   _zz_leftEdge_e_2;
   wire       [50:0]   _zz_leftEdge_e_2_1;
-  wire       [50:0]   _zz_probeN_e_0;
-  wire       [50:0]   _zz_probeN_e_0_1;
-  wire       [50:0]   _zz_probeN_e_1;
-  wire       [50:0]   _zz_probeN_e_1_1;
-  wire       [50:0]   _zz_probeN_e_2;
-  wire       [50:0]   _zz_probeN_e_2_1;
   wire       [50:0]   _zz_leftEdge_e_0_2;
   wire       [50:0]   _zz_leftEdge_e_0_3;
   wire       [50:0]   _zz_leftEdge_e_1_2;
   wire       [50:0]   _zz_leftEdge_e_1_3;
   wire       [50:0]   _zz_leftEdge_e_2_2;
   wire       [50:0]   _zz_leftEdge_e_2_3;
-  wire       [50:0]   _zz_probeN_e_0_2;
-  wire       [50:0]   _zz_probeN_e_0_3;
-  wire       [50:0]   _zz_probeN_e_1_2;
-  wire       [50:0]   _zz_probeN_e_1_3;
-  wire       [50:0]   _zz_probeN_e_2_2;
-  wire       [50:0]   _zz_probeN_e_2_3;
   wire       [12:0]   _zz_lastRowReached;
   wire       [12:0]   _zz_lastRowReached_1;
-  wire       [50:0]   _zz_probeN_e_0_4;
-  wire       [50:0]   _zz_probeN_e_0_5;
-  wire       [50:0]   _zz_probeN_e_1_4;
-  wire       [50:0]   _zz_probeN_e_1_5;
-  wire       [50:0]   _zz_probeN_e_2_4;
-  wire       [50:0]   _zz_probeN_e_2_5;
   wire       [50:0]   _zz_leftEdge_e_0_4;
   wire       [50:0]   _zz_leftEdge_e_0_5;
   wire       [50:0]   _zz_leftEdge_e_1_4;
   wire       [50:0]   _zz_leftEdge_e_1_5;
   wire       [50:0]   _zz_leftEdge_e_2_4;
   wire       [50:0]   _zz_leftEdge_e_2_5;
-  wire       [50:0]   _zz_probeN_e_0_6;
-  wire       [50:0]   _zz_probeN_e_0_7;
-  wire       [50:0]   _zz_probeN_e_1_6;
-  wire       [50:0]   _zz_probeN_e_1_7;
-  wire       [50:0]   _zz_probeN_e_2_6;
-  wire       [50:0]   _zz_probeN_e_2_7;
   wire       [50:0]   _zz_leftEdge_e_0_6;
   wire       [50:0]   _zz_leftEdge_e_0_7;
   wire       [50:0]   _zz_leftEdge_e_1_6;
   wire       [50:0]   _zz_leftEdge_e_1_7;
   wire       [50:0]   _zz_leftEdge_e_2_6;
   wire       [50:0]   _zz_leftEdge_e_2_7;
-  wire       [50:0]   _zz_probeN_e_0_8;
-  wire       [50:0]   _zz_probeN_e_0_9;
-  wire       [50:0]   _zz_probeN_e_1_8;
-  wire       [50:0]   _zz_probeN_e_1_9;
-  wire       [50:0]   _zz_probeN_e_2_8;
-  wire       [50:0]   _zz_probeN_e_2_9;
   wire       [12:0]   _zz__zz_probe_x;
   wire       [12:0]   _zz__zz_probe_x_1;
   wire       [13:0]   _zz__zz_pS;
@@ -15568,56 +15806,43 @@ module hng64_raster_SpanWalker (
   wire       [50:0]   _zz_ahead_3_2_5;
   wire       [50:0]   _zz_ahead_3_2_6;
   wire       [12:0]   _zz_lastRowReached_2;
-  wire       [12:0]   _zz__zz_rowGuess_x;
-  wire       [12:0]   _zz__zz_rowGuess_y;
-  wire       [12:0]   _zz__zz_rowGuess_y_1;
   wire       [50:0]   _zz__zz_rowGuess_e_0;
   wire       [50:0]   _zz__zz_rowGuess_e_0_1;
-  wire       [50:0]   _zz__zz_rowGuess_e_0_2;
-  wire       [50:0]   _zz__zz_rowGuess_e_0_3;
   wire       [50:0]   _zz__zz_rowGuess_e_1;
   wire       [50:0]   _zz__zz_rowGuess_e_1_1;
-  wire       [50:0]   _zz__zz_rowGuess_e_1_2;
-  wire       [50:0]   _zz__zz_rowGuess_e_1_3;
   wire       [50:0]   _zz__zz_rowGuess_e_2;
   wire       [50:0]   _zz__zz_rowGuess_e_2_1;
-  wire       [50:0]   _zz__zz_rowGuess_e_2_2;
-  wire       [50:0]   _zz__zz_rowGuess_e_2_3;
-  wire       [13:0]   _zz__zz_bS_1_1;
-  wire       [13:0]   _zz__zz_bS_1_2;
+  wire       [12:0]   _zz__zz_rowGuess_x;
+  wire       [13:0]   _zz__zz_bS_2;
+  wire       [13:0]   _zz__zz_bS_2_1;
   wire       [13:0]   _zz__zz_bE_1_1;
   wire       [13:0]   _zz__zz_bE_1_2;
   reg        [2:0]    state;
   reg        [50:0]   bma_0;
   reg        [50:0]   bma_1;
   reg        [50:0]   bma_2;
+  reg        [12:0]   rowY;
   reg        [12:0]   rowGuess_x;
-  reg        [12:0]   rowGuess_y;
   reg        [50:0]   rowGuess_e_0;
   reg        [50:0]   rowGuess_e_1;
   reg        [50:0]   rowGuess_e_2;
   reg        [12:0]   probe_x;
-  reg        [12:0]   probe_y;
   reg        [50:0]   probe_e_0;
   reg        [50:0]   probe_e_1;
   reg        [50:0]   probe_e_2;
   reg        [12:0]   probeN_x;
-  reg        [12:0]   probeN_y;
   reg        [50:0]   probeN_e_0;
   reg        [50:0]   probeN_e_1;
   reg        [50:0]   probeN_e_2;
   reg        [12:0]   bookmark_x;
-  reg        [12:0]   bookmark_y;
   reg        [50:0]   bookmark_e_0;
   reg        [50:0]   bookmark_e_1;
   reg        [50:0]   bookmark_e_2;
   reg        [12:0]   leftEdge_x;
-  reg        [12:0]   leftEdge_y;
   reg        [50:0]   leftEdge_e_0;
   reg        [50:0]   leftEdge_e_1;
   reg        [50:0]   leftEdge_e_2;
   reg        [12:0]   nextRowBase_x;
-  reg        [12:0]   nextRowBase_y;
   reg        [50:0]   nextRowBase_e_0;
   reg        [50:0]   nextRowBase_e_1;
   reg        [50:0]   nextRowBase_e_2;
@@ -15650,20 +15875,36 @@ module hng64_raster_SpanWalker (
   reg        [13:0]   bE;
   reg        [13:0]   pSN;
   reg        [13:0]   pEN;
+  reg                 pSneg;
+  reg                 pSzero;
+  reg                 pEneg;
+  reg                 bSneg;
+  reg                 bSzero;
+  reg                 bEneg;
+  reg                 pSnegN;
+  reg                 pSzeroN;
+  reg                 pEnegN;
   reg        [12:0]   visibleEnd;
   reg        [12:0]   lastRow;
   reg                 lastRowReached;
-  wire                emitVisibleX;
-  wire                emitVisibleY;
-  wire                emitVisible;
+  reg                 emitVisible;
   reg                 recL_0;
   reg                 recL_1;
   reg                 recL_2;
   reg                 recR_0;
   reg                 recR_1;
   reg                 recR_2;
-  wire                deadL;
-  wire                deadR;
+  reg                 pIn;
+  reg                 deadL;
+  reg                 deadR;
+  reg                 bIn;
+  reg                 bDeadL;
+  reg                 bDeadR;
+  wire       [12:0]   emitRightN;
+  wire                when_SpanWalker_l173;
+  reg                 pInN;
+  reg                 deadLN;
+  reg                 deadRN;
   reg        [50:0]   aK_0_0;
   reg        [50:0]   aK_0_1;
   reg        [50:0]   aK_0_2;
@@ -15688,7 +15929,7 @@ module hng64_raster_SpanWalker (
   reg        [50:0]   aKn_3_0;
   reg        [50:0]   aKn_3_1;
   reg        [50:0]   aKn_3_2;
-  wire                when_SpanWalker_l140;
+  wire                when_SpanWalker_l183;
   wire       [50:0]   _zz_aK_0_0;
   wire       [50:0]   _zz_aK_0_1;
   wire       [50:0]   _zz_aK_0_2;
@@ -15704,57 +15945,51 @@ module hng64_raster_SpanWalker (
   wire       [50:0]   _zz_aK_3_0;
   wire       [50:0]   _zz_aK_3_1;
   wire       [50:0]   _zz_aK_3_2;
-  wire                when_SpanWalker_l166;
   wire       [13:0]   _zz_bS;
+  wire       [13:0]   _zz_bS_1;
+  wire                _zz_bEneg;
   wire       [13:0]   _zz_bE;
-  wire                when_SpanWalker_l170;
-  wire                when_SpanWalker_l178;
-  wire                when_SpanWalker_l179;
-  wire                when_SpanWalker_l180;
-  wire                when_SpanWalker_l184;
-  wire                when_SpanWalker_l122;
-  wire                when_SpanWalker_l201;
-  wire                when_SpanWalker_l210;
-  wire                when_SpanWalker_l211;
-  wire                when_SpanWalker_l215;
-  wire                when_SpanWalker_l226;
-  wire                when_SpanWalker_l227;
-  wire                when_SpanWalker_l228;
-  wire                when_SpanWalker_l122_1;
-  wire                when_SpanWalker_l242;
-  wire                when_SpanWalker_l243;
-  wire                when_SpanWalker_l244;
+  wire                when_SpanWalker_l224;
+  wire                when_SpanWalker_l235;
+  wire                when_SpanWalker_l237;
+  wire                when_SpanWalker_l241;
+  wire                when_SpanWalker_l258;
+  wire                when_SpanWalker_l267;
+  wire                when_SpanWalker_l268;
+  wire                when_SpanWalker_l272;
+  wire                when_SpanWalker_l283;
+  wire                when_SpanWalker_l285;
+  wire                when_SpanWalker_l299;
+  wire                when_SpanWalker_l301;
+  reg                 aS_0;
+  reg                 aS_1;
+  reg                 aS_2;
+  reg                 aE_0;
+  reg                 aE_1;
+  reg                 aE_2;
   wire                _zz_runR;
   wire                _zz_runR_1;
-  wire                _zz_runR_2;
-  reg                 _zz_runR_3;
+  reg                 _zz_runR_2;
+  wire                _zz_runR_3;
   wire                _zz_runR_4;
-  wire                _zz_runR_5;
+  reg                 _zz_runR_5;
   wire                _zz_runR_6;
-  reg                 _zz_runR_7;
-  wire                _zz_runR_8;
-  wire                _zz_runR_9;
-  wire                _zz_runR_10;
-  reg                 _zz_runR_11;
+  wire                _zz_runR_7;
+  reg                 _zz_runR_8;
   wire                runR;
   wire                _zz_runL;
   wire                _zz_runL_1;
-  wire                _zz_runL_2;
-  reg                 _zz_runL_3;
+  reg                 _zz_runL_2;
+  wire                _zz_runL_3;
   wire                _zz_runL_4;
-  wire                _zz_runL_5;
+  reg                 _zz_runL_5;
   wire                _zz_runL_6;
-  reg                 _zz_runL_7;
-  wire                _zz_runL_8;
-  wire                _zz_runL_9;
-  wire                _zz_runL_10;
-  reg                 _zz_runL_11;
+  wire                _zz_runL_7;
+  reg                 _zz_runL_8;
   wire                runL;
   wire                dead;
   wire                _zz_here;
-  wire                _zz_here_1;
-  wire                _zz_here_2;
-  reg                 _zz_here_3;
+  reg                 _zz_here_1;
   wire                here;
   wire                jump;
   (* keep *) wire       [12:0]   _zz_probe_x;
@@ -15769,29 +16004,50 @@ module hng64_raster_SpanWalker (
   (* keep *) wire       [13:0]   _zz_pS_1;
   (* keep *) wire       [13:0]   _zz_pE;
   (* keep *) wire       [13:0]   _zz_pE_1;
+  (* keep *) wire                _zz_pSneg;
+  (* keep *) wire                _zz_pSneg_1;
+  (* keep *) wire                _zz_pSzero;
+  (* keep *) wire                _zz_pSzero_1;
+  (* keep *) wire                _zz_pEneg;
+  (* keep *) wire                _zz_pEneg_1;
+  (* keep *) wire                _zz_pIn;
+  (* keep *) wire                _zz_pIn_1;
+  (* keep *) wire                _zz_deadL;
+  (* keep *) wire                _zz_deadL_1;
+  (* keep *) wire                _zz_deadR;
+  (* keep *) wire                _zz_deadR_1;
+  wire                searching;
   wire                remake;
-  wire                when_SpanWalker_l298;
-  wire                when_SpanWalker_l298_1;
-  wire                when_SpanWalker_l298_2;
-  wire                when_SpanWalker_l298_3;
-  wire                when_SpanWalker_l298_4;
-  wire                when_SpanWalker_l298_5;
-  wire                when_SpanWalker_l298_6;
-  wire                when_SpanWalker_l298_7;
-  wire                when_SpanWalker_l298_8;
-  wire                when_SpanWalker_l298_9;
-  wire                when_SpanWalker_l298_10;
-  wire                when_SpanWalker_l298_11;
-  wire                when_SpanWalker_l302;
-  wire                when_SpanWalker_l307;
-  wire                when_SpanWalker_l308;
-  wire       [12:0]   _zz_rowGuess_x;
-  wire       [12:0]   _zz_rowGuess_y;
+  wire                aWrite;
+  (* keep *) wire                _zz_aS_0;
+  (* keep *) wire                _zz_aS_0_1;
+  (* keep *) wire                _zz_aE_0;
+  (* keep *) wire                _zz_aE_0_1;
+  (* keep *) wire                _zz_aS_1;
+  (* keep *) wire                _zz_aS_1_1;
+  (* keep *) wire                _zz_aE_1;
+  (* keep *) wire                _zz_aE_1_1;
+  (* keep *) wire                _zz_aS_2;
+  (* keep *) wire                _zz_aS_2_1;
+  (* keep *) wire                _zz_aE_2;
+  (* keep *) wire                _zz_aE_2_1;
+  wire                when_SpanWalker_l395;
+  wire                when_SpanWalker_l403;
   wire       [50:0]   _zz_rowGuess_e_0;
   wire       [50:0]   _zz_rowGuess_e_1;
   wire       [50:0]   _zz_rowGuess_e_2;
-  wire       [13:0]   _zz_bS_1;
+  wire       [50:0]   _zz_rowGuess_e_0_1;
+  wire       [50:0]   _zz_rowGuess_e_1_1;
+  wire       [50:0]   _zz_rowGuess_e_2_1;
+  wire       [12:0]   _zz_rowGuess_x;
+  wire       [50:0]   _zz_rowGuess_e_0_2;
+  wire       [50:0]   _zz_rowGuess_e_1_2;
+  wire       [50:0]   _zz_rowGuess_e_2_2;
+  wire       [13:0]   _zz_bS_2;
   wire       [13:0]   _zz_bE_1;
+  wire                _zz_bIn;
+  wire                _zz_bDeadL;
+  wire                _zz_bDeadR;
   wire       [2:0]    _zz_state;
   `ifndef SYNTHESIS
   reg [143:0] state_string;
@@ -15801,7 +16057,8 @@ module hng64_raster_SpanWalker (
 
   assign _zz_io_o_payload_x0 = leftEdge_x[8:0];
   assign _zz_io_o_payload_x1 = emitRight[8:0];
-  assign _zz_io_o_payload_y = leftEdge_y[8:0];
+  assign _zz_io_o_payload_y = rowY[8:0];
+  assign _zz_emitRightN = (pIn ? visibleEnd : probe_x);
   assign _zz_bma_0 = ($signed(_zz_bma_0_1) - $signed(_zz_bma_0_2));
   assign _zz_bma_0_1 = {{26{io_i_payload_b_0[24]}}, io_i_payload_b_0};
   assign _zz_bma_0_2 = {{26{io_i_payload_a_0[24]}}, io_i_payload_a_0};
@@ -15838,66 +16095,35 @@ module hng64_raster_SpanWalker (
   assign _zz__zz_aK_3_1_1 = {{26{io_i_payload_a_1[24]}}, io_i_payload_a_1};
   assign _zz__zz_aK_3_2 = (_zz__zz_aK_3_2_1 <<< 12);
   assign _zz__zz_aK_3_2_1 = {{26{io_i_payload_a_2[24]}}, io_i_payload_a_2};
-  assign _zz__zz_bS = {{1{probe_x[12]}}, probe_x};
-  assign _zz__zz_bS_1 = {{1{visibleStart[12]}}, visibleStart};
-  assign _zz__zz_bE = {{1{probe_x[12]}}, probe_x};
-  assign _zz__zz_bE_1 = {{1{visibleEnd[12]}}, visibleEnd};
+  assign _zz__zz_bE = ($signed(_zz_bS) - $signed(_zz__zz_bE_1));
+  assign _zz__zz_bE_1 = {{1{io_i_payload_x1[12]}}, io_i_payload_x1};
+  assign _zz__zz_bE_2 = ($signed(_zz_bS) - $signed(14'h0201));
   assign _zz_leftEdge_e_0 = (_zz_leftEdge_e_0_1 <<< 12);
   assign _zz_leftEdge_e_0_1 = {{26{io_i_payload_a_0[24]}}, io_i_payload_a_0};
   assign _zz_leftEdge_e_1 = (_zz_leftEdge_e_1_1 <<< 12);
   assign _zz_leftEdge_e_1_1 = {{26{io_i_payload_a_1[24]}}, io_i_payload_a_1};
   assign _zz_leftEdge_e_2 = (_zz_leftEdge_e_2_1 <<< 12);
   assign _zz_leftEdge_e_2_1 = {{26{io_i_payload_a_2[24]}}, io_i_payload_a_2};
-  assign _zz_probeN_e_0 = (_zz_probeN_e_0_1 <<< 12);
-  assign _zz_probeN_e_0_1 = {{26{io_i_payload_a_0[24]}}, io_i_payload_a_0};
-  assign _zz_probeN_e_1 = (_zz_probeN_e_1_1 <<< 12);
-  assign _zz_probeN_e_1_1 = {{26{io_i_payload_a_1[24]}}, io_i_payload_a_1};
-  assign _zz_probeN_e_2 = (_zz_probeN_e_2_1 <<< 12);
-  assign _zz_probeN_e_2_1 = {{26{io_i_payload_a_2[24]}}, io_i_payload_a_2};
   assign _zz_leftEdge_e_0_2 = (_zz_leftEdge_e_0_3 <<< 12);
   assign _zz_leftEdge_e_0_3 = {{26{io_i_payload_a_0[24]}}, io_i_payload_a_0};
   assign _zz_leftEdge_e_1_2 = (_zz_leftEdge_e_1_3 <<< 12);
   assign _zz_leftEdge_e_1_3 = {{26{io_i_payload_a_1[24]}}, io_i_payload_a_1};
   assign _zz_leftEdge_e_2_2 = (_zz_leftEdge_e_2_3 <<< 12);
   assign _zz_leftEdge_e_2_3 = {{26{io_i_payload_a_2[24]}}, io_i_payload_a_2};
-  assign _zz_probeN_e_0_2 = (_zz_probeN_e_0_3 <<< 12);
-  assign _zz_probeN_e_0_3 = {{26{io_i_payload_a_0[24]}}, io_i_payload_a_0};
-  assign _zz_probeN_e_1_2 = (_zz_probeN_e_1_3 <<< 12);
-  assign _zz_probeN_e_1_3 = {{26{io_i_payload_a_1[24]}}, io_i_payload_a_1};
-  assign _zz_probeN_e_2_2 = (_zz_probeN_e_2_3 <<< 12);
-  assign _zz_probeN_e_2_3 = {{26{io_i_payload_a_2[24]}}, io_i_payload_a_2};
-  assign _zz_lastRowReached = ($signed(rowGuess_y) + $signed(13'h0001));
-  assign _zz_lastRowReached_1 = ($signed(bookmark_y) + $signed(13'h0001));
-  assign _zz_probeN_e_0_4 = (_zz_probeN_e_0_5 <<< 12);
-  assign _zz_probeN_e_0_5 = {{26{io_i_payload_a_0[24]}}, io_i_payload_a_0};
-  assign _zz_probeN_e_1_4 = (_zz_probeN_e_1_5 <<< 12);
-  assign _zz_probeN_e_1_5 = {{26{io_i_payload_a_1[24]}}, io_i_payload_a_1};
-  assign _zz_probeN_e_2_4 = (_zz_probeN_e_2_5 <<< 12);
-  assign _zz_probeN_e_2_5 = {{26{io_i_payload_a_2[24]}}, io_i_payload_a_2};
+  assign _zz_lastRowReached = ($signed(rowY) + $signed(13'h0001));
+  assign _zz_lastRowReached_1 = ($signed(rowY) + $signed(13'h0001));
   assign _zz_leftEdge_e_0_4 = (_zz_leftEdge_e_0_5 <<< 12);
   assign _zz_leftEdge_e_0_5 = {{26{io_i_payload_a_0[24]}}, io_i_payload_a_0};
   assign _zz_leftEdge_e_1_4 = (_zz_leftEdge_e_1_5 <<< 12);
   assign _zz_leftEdge_e_1_5 = {{26{io_i_payload_a_1[24]}}, io_i_payload_a_1};
   assign _zz_leftEdge_e_2_4 = (_zz_leftEdge_e_2_5 <<< 12);
   assign _zz_leftEdge_e_2_5 = {{26{io_i_payload_a_2[24]}}, io_i_payload_a_2};
-  assign _zz_probeN_e_0_6 = (_zz_probeN_e_0_7 <<< 12);
-  assign _zz_probeN_e_0_7 = {{26{io_i_payload_a_0[24]}}, io_i_payload_a_0};
-  assign _zz_probeN_e_1_6 = (_zz_probeN_e_1_7 <<< 12);
-  assign _zz_probeN_e_1_7 = {{26{io_i_payload_a_1[24]}}, io_i_payload_a_1};
-  assign _zz_probeN_e_2_6 = (_zz_probeN_e_2_7 <<< 12);
-  assign _zz_probeN_e_2_7 = {{26{io_i_payload_a_2[24]}}, io_i_payload_a_2};
   assign _zz_leftEdge_e_0_6 = (_zz_leftEdge_e_0_7 <<< 12);
   assign _zz_leftEdge_e_0_7 = {{26{io_i_payload_a_0[24]}}, io_i_payload_a_0};
   assign _zz_leftEdge_e_1_6 = (_zz_leftEdge_e_1_7 <<< 12);
   assign _zz_leftEdge_e_1_7 = {{26{io_i_payload_a_1[24]}}, io_i_payload_a_1};
   assign _zz_leftEdge_e_2_6 = (_zz_leftEdge_e_2_7 <<< 12);
   assign _zz_leftEdge_e_2_7 = {{26{io_i_payload_a_2[24]}}, io_i_payload_a_2};
-  assign _zz_probeN_e_0_8 = (_zz_probeN_e_0_9 <<< 12);
-  assign _zz_probeN_e_0_9 = {{26{io_i_payload_a_0[24]}}, io_i_payload_a_0};
-  assign _zz_probeN_e_1_8 = (_zz_probeN_e_1_9 <<< 12);
-  assign _zz_probeN_e_1_9 = {{26{io_i_payload_a_1[24]}}, io_i_payload_a_1};
-  assign _zz_probeN_e_2_8 = (_zz_probeN_e_2_9 <<< 12);
-  assign _zz_probeN_e_2_9 = {{26{io_i_payload_a_2[24]}}, io_i_payload_a_2};
   assign _zz__zz_probe_x = ($signed(probe_x) + $signed(13'h0004));
   assign _zz__zz_probe_x_1 = ($signed(probe_x) - $signed(13'h0004));
   assign _zz__zz_pS = ($signed(pS) + $signed(14'h0004));
@@ -15979,24 +16205,16 @@ module hng64_raster_SpanWalker (
   assign _zz_ahead_3_2_4 = (stepped ? _zz_ahead_3_2_5 : _zz_ahead_3_2_6);
   assign _zz_ahead_3_2_5 = (goRight ? aK_0_2 : aKn_0_2);
   assign _zz_ahead_3_2_6 = (goRight ? aK_3_2 : aKn_3_2);
-  assign _zz_lastRowReached_2 = ($signed(leftEdge_y) + $signed(13'h0001));
+  assign _zz_lastRowReached_2 = ($signed(rowY) + $signed(13'h0001));
+  assign _zz__zz_rowGuess_e_0 = (_zz__zz_rowGuess_e_0_1 <<< 12);
+  assign _zz__zz_rowGuess_e_0_1 = {{26{io_i_payload_b_0[24]}}, io_i_payload_b_0};
+  assign _zz__zz_rowGuess_e_1 = (_zz__zz_rowGuess_e_1_1 <<< 12);
+  assign _zz__zz_rowGuess_e_1_1 = {{26{io_i_payload_b_1[24]}}, io_i_payload_b_1};
+  assign _zz__zz_rowGuess_e_2 = (_zz__zz_rowGuess_e_2_1 <<< 12);
+  assign _zz__zz_rowGuess_e_2_1 = {{26{io_i_payload_b_2[24]}}, io_i_payload_b_2};
   assign _zz__zz_rowGuess_x = ($signed(nextRowBase_x) - $signed(13'h0001));
-  assign _zz__zz_rowGuess_y = ($signed(nextRowBase_y) + $signed(13'h0001));
-  assign _zz__zz_rowGuess_y_1 = ($signed(nextRowBase_y) + $signed(13'h0001));
-  assign _zz__zz_rowGuess_e_0 = ($signed(nextRowBase_e_0) + $signed(bma_0));
-  assign _zz__zz_rowGuess_e_0_1 = ($signed(nextRowBase_e_0) + $signed(_zz__zz_rowGuess_e_0_2));
-  assign _zz__zz_rowGuess_e_0_2 = (_zz__zz_rowGuess_e_0_3 <<< 12);
-  assign _zz__zz_rowGuess_e_0_3 = {{26{io_i_payload_b_0[24]}}, io_i_payload_b_0};
-  assign _zz__zz_rowGuess_e_1 = ($signed(nextRowBase_e_1) + $signed(bma_1));
-  assign _zz__zz_rowGuess_e_1_1 = ($signed(nextRowBase_e_1) + $signed(_zz__zz_rowGuess_e_1_2));
-  assign _zz__zz_rowGuess_e_1_2 = (_zz__zz_rowGuess_e_1_3 <<< 12);
-  assign _zz__zz_rowGuess_e_1_3 = {{26{io_i_payload_b_1[24]}}, io_i_payload_b_1};
-  assign _zz__zz_rowGuess_e_2 = ($signed(nextRowBase_e_2) + $signed(bma_2));
-  assign _zz__zz_rowGuess_e_2_1 = ($signed(nextRowBase_e_2) + $signed(_zz__zz_rowGuess_e_2_2));
-  assign _zz__zz_rowGuess_e_2_2 = (_zz__zz_rowGuess_e_2_3 <<< 12);
-  assign _zz__zz_rowGuess_e_2_3 = {{26{io_i_payload_b_2[24]}}, io_i_payload_b_2};
-  assign _zz__zz_bS_1_1 = {{1{_zz_rowGuess_x[12]}}, _zz_rowGuess_x};
-  assign _zz__zz_bS_1_2 = {{1{visibleStart[12]}}, visibleStart};
+  assign _zz__zz_bS_2 = {{1{_zz_rowGuess_x[12]}}, _zz_rowGuess_x};
+  assign _zz__zz_bS_2_1 = {{1{visibleStart[12]}}, visibleStart};
   assign _zz__zz_bE_1_1 = {{1{_zz_rowGuess_x[12]}}, _zz_rowGuess_x};
   assign _zz__zz_bE_1_2 = {{1{visibleEnd[12]}}, visibleEnd};
   `ifndef SYNTHESIS
@@ -16030,12 +16248,12 @@ module hng64_raster_SpanWalker (
 
   always @(*) begin
     probeN_x = probe_x;
-    if(when_SpanWalker_l140) begin
+    if(when_SpanWalker_l183) begin
       probeN_x = io_i_payload_x0;
     end
-    if(when_SpanWalker_l178) begin
-      if(when_SpanWalker_l179) begin
-        if(when_SpanWalker_l184) begin
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
           if(recoverFoundInside) begin
             probeN_x = bookmark_x;
           end
@@ -16048,7 +16266,7 @@ module hng64_raster_SpanWalker (
         if(recoverFoundInside) begin
           probeN_x = bookmark_x;
         end else begin
-          if(when_SpanWalker_l201) begin
+          if(when_SpanWalker_l258) begin
             probeN_x = bookmark_x;
           end else begin
             if(aReady) begin
@@ -16058,18 +16276,18 @@ module hng64_raster_SpanWalker (
         end
       end
     end
-    if(when_SpanWalker_l210) begin
-      if(!when_SpanWalker_l211) begin
-        if(!when_SpanWalker_l215) begin
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
           if(aReady) begin
             probeN_x = ($signed(probe_x) + $signed(13'h0001));
           end
         end
       end
     end
-    if(when_SpanWalker_l226) begin
-      if(when_SpanWalker_l227) begin
-        if(when_SpanWalker_l228) begin
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
           probeN_x = bookmark_x;
         end else begin
           if(aReady) begin
@@ -16080,290 +16298,222 @@ module hng64_raster_SpanWalker (
         probeN_x = bookmark_x;
       end
     end
-    if(when_SpanWalker_l242) begin
-      if(when_SpanWalker_l243) begin
-        if(!when_SpanWalker_l244) begin
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
           if(aReady) begin
             probeN_x = ($signed(probe_x) + $signed(13'h0001));
           end
         end
       end
     end
-    if(when_SpanWalker_l307) begin
-      if(!when_SpanWalker_l308) begin
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
         probeN_x = _zz_rowGuess_x;
       end
     end
   end
 
   always @(*) begin
-    probeN_y = probe_y;
-    if(when_SpanWalker_l140) begin
-      probeN_y = io_i_payload_y0;
-    end
-    if(when_SpanWalker_l178) begin
-      if(when_SpanWalker_l179) begin
-        if(when_SpanWalker_l184) begin
-          if(recoverFoundInside) begin
-            probeN_y = bookmark_y;
-          end
-        end else begin
-          if(aReady) begin
-            probeN_y = probe_y;
-          end
-        end
-      end else begin
-        if(recoverFoundInside) begin
-          probeN_y = bookmark_y;
-        end else begin
-          if(when_SpanWalker_l201) begin
-            probeN_y = bookmark_y;
-          end else begin
-            if(aReady) begin
-              probeN_y = probe_y;
-            end
-          end
-        end
-      end
-    end
-    if(when_SpanWalker_l210) begin
-      if(!when_SpanWalker_l211) begin
-        if(!when_SpanWalker_l215) begin
-          if(aReady) begin
-            probeN_y = probe_y;
-          end
-        end
-      end
-    end
-    if(when_SpanWalker_l226) begin
-      if(when_SpanWalker_l227) begin
-        if(when_SpanWalker_l228) begin
-          probeN_y = bookmark_y;
-        end else begin
-          if(aReady) begin
-            probeN_y = probe_y;
-          end
-        end
-      end else begin
-        probeN_y = bookmark_y;
-      end
-    end
-    if(when_SpanWalker_l242) begin
-      if(when_SpanWalker_l243) begin
-        if(!when_SpanWalker_l244) begin
-          if(aReady) begin
-            probeN_y = probe_y;
-          end
-        end
-      end
-    end
-    if(when_SpanWalker_l307) begin
-      if(!when_SpanWalker_l308) begin
-        probeN_y = _zz_rowGuess_y;
-      end
-    end
-  end
-
-  always @(*) begin
     probeN_e_0 = probe_e_0;
-    if(when_SpanWalker_l140) begin
+    if(when_SpanWalker_l183) begin
       probeN_e_0 = io_i_payload_edge_0;
     end
-    if(when_SpanWalker_l178) begin
-      if(when_SpanWalker_l179) begin
-        if(when_SpanWalker_l184) begin
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
           if(recoverFoundInside) begin
             probeN_e_0 = bookmark_e_0;
           end
         end else begin
           if(aReady) begin
-            probeN_e_0 = ($signed(probe_e_0) - $signed(_zz_probeN_e_0));
+            probeN_e_0 = ahead_0_0;
           end
         end
       end else begin
         if(recoverFoundInside) begin
           probeN_e_0 = bookmark_e_0;
         end else begin
-          if(when_SpanWalker_l201) begin
+          if(when_SpanWalker_l258) begin
             probeN_e_0 = bookmark_e_0;
           end else begin
             if(aReady) begin
-              probeN_e_0 = ($signed(probe_e_0) - $signed(_zz_probeN_e_0_2));
+              probeN_e_0 = ahead_0_0;
             end
           end
         end
       end
     end
-    if(when_SpanWalker_l210) begin
-      if(!when_SpanWalker_l211) begin
-        if(!when_SpanWalker_l215) begin
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
           if(aReady) begin
-            probeN_e_0 = ($signed(probe_e_0) + $signed(_zz_probeN_e_0_4));
+            probeN_e_0 = ahead_0_0;
           end
         end
       end
     end
-    if(when_SpanWalker_l226) begin
-      if(when_SpanWalker_l227) begin
-        if(when_SpanWalker_l228) begin
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
           probeN_e_0 = bookmark_e_0;
         end else begin
           if(aReady) begin
-            probeN_e_0 = ($signed(probe_e_0) - $signed(_zz_probeN_e_0_6));
+            probeN_e_0 = ahead_0_0;
           end
         end
       end else begin
         probeN_e_0 = bookmark_e_0;
       end
     end
-    if(when_SpanWalker_l242) begin
-      if(when_SpanWalker_l243) begin
-        if(!when_SpanWalker_l244) begin
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
           if(aReady) begin
-            probeN_e_0 = ($signed(probe_e_0) + $signed(_zz_probeN_e_0_8));
+            probeN_e_0 = ahead_0_0;
           end
         end
       end
     end
-    if(when_SpanWalker_l307) begin
-      if(!when_SpanWalker_l308) begin
-        probeN_e_0 = _zz_rowGuess_e_0;
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
+        probeN_e_0 = _zz_rowGuess_e_0_2;
       end
     end
   end
 
   always @(*) begin
     probeN_e_1 = probe_e_1;
-    if(when_SpanWalker_l140) begin
+    if(when_SpanWalker_l183) begin
       probeN_e_1 = io_i_payload_edge_1;
     end
-    if(when_SpanWalker_l178) begin
-      if(when_SpanWalker_l179) begin
-        if(when_SpanWalker_l184) begin
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
           if(recoverFoundInside) begin
             probeN_e_1 = bookmark_e_1;
           end
         end else begin
           if(aReady) begin
-            probeN_e_1 = ($signed(probe_e_1) - $signed(_zz_probeN_e_1));
+            probeN_e_1 = ahead_0_1;
           end
         end
       end else begin
         if(recoverFoundInside) begin
           probeN_e_1 = bookmark_e_1;
         end else begin
-          if(when_SpanWalker_l201) begin
+          if(when_SpanWalker_l258) begin
             probeN_e_1 = bookmark_e_1;
           end else begin
             if(aReady) begin
-              probeN_e_1 = ($signed(probe_e_1) - $signed(_zz_probeN_e_1_2));
+              probeN_e_1 = ahead_0_1;
             end
           end
         end
       end
     end
-    if(when_SpanWalker_l210) begin
-      if(!when_SpanWalker_l211) begin
-        if(!when_SpanWalker_l215) begin
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
           if(aReady) begin
-            probeN_e_1 = ($signed(probe_e_1) + $signed(_zz_probeN_e_1_4));
+            probeN_e_1 = ahead_0_1;
           end
         end
       end
     end
-    if(when_SpanWalker_l226) begin
-      if(when_SpanWalker_l227) begin
-        if(when_SpanWalker_l228) begin
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
           probeN_e_1 = bookmark_e_1;
         end else begin
           if(aReady) begin
-            probeN_e_1 = ($signed(probe_e_1) - $signed(_zz_probeN_e_1_6));
+            probeN_e_1 = ahead_0_1;
           end
         end
       end else begin
         probeN_e_1 = bookmark_e_1;
       end
     end
-    if(when_SpanWalker_l242) begin
-      if(when_SpanWalker_l243) begin
-        if(!when_SpanWalker_l244) begin
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
           if(aReady) begin
-            probeN_e_1 = ($signed(probe_e_1) + $signed(_zz_probeN_e_1_8));
+            probeN_e_1 = ahead_0_1;
           end
         end
       end
     end
-    if(when_SpanWalker_l307) begin
-      if(!when_SpanWalker_l308) begin
-        probeN_e_1 = _zz_rowGuess_e_1;
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
+        probeN_e_1 = _zz_rowGuess_e_1_2;
       end
     end
   end
 
   always @(*) begin
     probeN_e_2 = probe_e_2;
-    if(when_SpanWalker_l140) begin
+    if(when_SpanWalker_l183) begin
       probeN_e_2 = io_i_payload_edge_2;
     end
-    if(when_SpanWalker_l178) begin
-      if(when_SpanWalker_l179) begin
-        if(when_SpanWalker_l184) begin
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
           if(recoverFoundInside) begin
             probeN_e_2 = bookmark_e_2;
           end
         end else begin
           if(aReady) begin
-            probeN_e_2 = ($signed(probe_e_2) - $signed(_zz_probeN_e_2));
+            probeN_e_2 = ahead_0_2;
           end
         end
       end else begin
         if(recoverFoundInside) begin
           probeN_e_2 = bookmark_e_2;
         end else begin
-          if(when_SpanWalker_l201) begin
+          if(when_SpanWalker_l258) begin
             probeN_e_2 = bookmark_e_2;
           end else begin
             if(aReady) begin
-              probeN_e_2 = ($signed(probe_e_2) - $signed(_zz_probeN_e_2_2));
+              probeN_e_2 = ahead_0_2;
             end
           end
         end
       end
     end
-    if(when_SpanWalker_l210) begin
-      if(!when_SpanWalker_l211) begin
-        if(!when_SpanWalker_l215) begin
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
           if(aReady) begin
-            probeN_e_2 = ($signed(probe_e_2) + $signed(_zz_probeN_e_2_4));
+            probeN_e_2 = ahead_0_2;
           end
         end
       end
     end
-    if(when_SpanWalker_l226) begin
-      if(when_SpanWalker_l227) begin
-        if(when_SpanWalker_l228) begin
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
           probeN_e_2 = bookmark_e_2;
         end else begin
           if(aReady) begin
-            probeN_e_2 = ($signed(probe_e_2) - $signed(_zz_probeN_e_2_6));
+            probeN_e_2 = ahead_0_2;
           end
         end
       end else begin
         probeN_e_2 = bookmark_e_2;
       end
     end
-    if(when_SpanWalker_l242) begin
-      if(when_SpanWalker_l243) begin
-        if(!when_SpanWalker_l244) begin
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
           if(aReady) begin
-            probeN_e_2 = ($signed(probe_e_2) + $signed(_zz_probeN_e_2_8));
+            probeN_e_2 = ahead_0_2;
           end
         end
       end
     end
-    if(when_SpanWalker_l307) begin
-      if(!when_SpanWalker_l308) begin
-        probeN_e_2 = _zz_rowGuess_e_2;
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
+        probeN_e_2 = _zz_rowGuess_e_2_2;
       end
     end
   end
@@ -16371,16 +16521,16 @@ module hng64_raster_SpanWalker (
   assign io_busy = (state != hng64_raster_W_Idle);
   always @(*) begin
     stepped = 1'b0;
-    if(when_SpanWalker_l178) begin
-      if(when_SpanWalker_l179) begin
-        if(!when_SpanWalker_l184) begin
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l241) begin
           if(aReady) begin
             stepped = 1'b1;
           end
         end
       end else begin
         if(!recoverFoundInside) begin
-          if(!when_SpanWalker_l201) begin
+          if(!when_SpanWalker_l258) begin
             if(aReady) begin
               stepped = 1'b1;
             end
@@ -16388,27 +16538,27 @@ module hng64_raster_SpanWalker (
         end
       end
     end
-    if(when_SpanWalker_l210) begin
-      if(!when_SpanWalker_l211) begin
-        if(!when_SpanWalker_l215) begin
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
           if(aReady) begin
             stepped = 1'b1;
           end
         end
       end
     end
-    if(when_SpanWalker_l226) begin
-      if(when_SpanWalker_l227) begin
-        if(!when_SpanWalker_l228) begin
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l285) begin
           if(aReady) begin
             stepped = 1'b1;
           end
         end
       end
     end
-    if(when_SpanWalker_l242) begin
-      if(when_SpanWalker_l243) begin
-        if(!when_SpanWalker_l244) begin
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
           if(aReady) begin
             stepped = 1'b1;
           end
@@ -16419,12 +16569,12 @@ module hng64_raster_SpanWalker (
 
   always @(*) begin
     moved = 1'b0;
-    if(when_SpanWalker_l140) begin
+    if(when_SpanWalker_l183) begin
       moved = 1'b1;
     end
-    if(when_SpanWalker_l178) begin
-      if(when_SpanWalker_l179) begin
-        if(when_SpanWalker_l184) begin
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
           if(recoverFoundInside) begin
             moved = 1'b1;
           end
@@ -16433,23 +16583,23 @@ module hng64_raster_SpanWalker (
         if(recoverFoundInside) begin
           moved = 1'b1;
         end else begin
-          if(when_SpanWalker_l201) begin
+          if(when_SpanWalker_l258) begin
             moved = 1'b1;
           end
         end
       end
     end
-    if(when_SpanWalker_l226) begin
-      if(when_SpanWalker_l227) begin
-        if(when_SpanWalker_l228) begin
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
           moved = 1'b1;
         end
       end else begin
         moved = 1'b1;
       end
     end
-    if(when_SpanWalker_l307) begin
-      if(!when_SpanWalker_l308) begin
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
         moved = 1'b1;
       end
     end
@@ -16459,12 +16609,12 @@ module hng64_raster_SpanWalker (
   assign aReady = (aValid && (aRight == goRight));
   always @(*) begin
     pSN = pS;
-    if(when_SpanWalker_l166) begin
-      pSN = _zz_bS;
+    if(when_SpanWalker_l183) begin
+      pSN = _zz_bS_1;
     end
-    if(when_SpanWalker_l178) begin
-      if(when_SpanWalker_l179) begin
-        if(when_SpanWalker_l184) begin
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
           if(recoverFoundInside) begin
             pSN = bS;
           end
@@ -16477,7 +16627,7 @@ module hng64_raster_SpanWalker (
         if(recoverFoundInside) begin
           pSN = bS;
         end else begin
-          if(when_SpanWalker_l201) begin
+          if(when_SpanWalker_l258) begin
             pSN = bS;
           end else begin
             if(aReady) begin
@@ -16487,18 +16637,18 @@ module hng64_raster_SpanWalker (
         end
       end
     end
-    if(when_SpanWalker_l210) begin
-      if(!when_SpanWalker_l211) begin
-        if(!when_SpanWalker_l215) begin
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
           if(aReady) begin
             pSN = ($signed(pS) + $signed(14'h0001));
           end
         end
       end
     end
-    if(when_SpanWalker_l226) begin
-      if(when_SpanWalker_l227) begin
-        if(when_SpanWalker_l228) begin
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
           pSN = bS;
         end else begin
           if(aReady) begin
@@ -16509,30 +16659,30 @@ module hng64_raster_SpanWalker (
         pSN = bS;
       end
     end
-    if(when_SpanWalker_l242) begin
-      if(when_SpanWalker_l243) begin
-        if(!when_SpanWalker_l244) begin
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
           if(aReady) begin
             pSN = ($signed(pS) + $signed(14'h0001));
           end
         end
       end
     end
-    if(when_SpanWalker_l307) begin
-      if(!when_SpanWalker_l308) begin
-        pSN = _zz_bS_1;
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
+        pSN = _zz_bS_2;
       end
     end
   end
 
   always @(*) begin
     pEN = pE;
-    if(when_SpanWalker_l166) begin
+    if(when_SpanWalker_l183) begin
       pEN = _zz_bE;
     end
-    if(when_SpanWalker_l178) begin
-      if(when_SpanWalker_l179) begin
-        if(when_SpanWalker_l184) begin
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
           if(recoverFoundInside) begin
             pEN = bE;
           end
@@ -16545,7 +16695,7 @@ module hng64_raster_SpanWalker (
         if(recoverFoundInside) begin
           pEN = bE;
         end else begin
-          if(when_SpanWalker_l201) begin
+          if(when_SpanWalker_l258) begin
             pEN = bE;
           end else begin
             if(aReady) begin
@@ -16555,18 +16705,18 @@ module hng64_raster_SpanWalker (
         end
       end
     end
-    if(when_SpanWalker_l210) begin
-      if(!when_SpanWalker_l211) begin
-        if(!when_SpanWalker_l215) begin
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
           if(aReady) begin
             pEN = ($signed(pE) + $signed(14'h0001));
           end
         end
       end
     end
-    if(when_SpanWalker_l226) begin
-      if(when_SpanWalker_l227) begin
-        if(when_SpanWalker_l228) begin
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
           pEN = bE;
         end else begin
           if(aReady) begin
@@ -16577,33 +16727,438 @@ module hng64_raster_SpanWalker (
         pEN = bE;
       end
     end
-    if(when_SpanWalker_l242) begin
-      if(when_SpanWalker_l243) begin
-        if(!when_SpanWalker_l244) begin
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
           if(aReady) begin
             pEN = ($signed(pE) + $signed(14'h0001));
           end
         end
       end
     end
-    if(when_SpanWalker_l307) begin
-      if(!when_SpanWalker_l308) begin
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
         pEN = _zz_bE_1;
       end
     end
   end
 
+  always @(*) begin
+    pSnegN = pSneg;
+    if(when_SpanWalker_l183) begin
+      pSnegN = io_i_payload_x0[12];
+    end
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
+          if(recoverFoundInside) begin
+            pSnegN = bSneg;
+          end
+        end else begin
+          if(aReady) begin
+            pSnegN = (pSneg || pSzero);
+          end
+        end
+      end else begin
+        if(recoverFoundInside) begin
+          pSnegN = bSneg;
+        end else begin
+          if(when_SpanWalker_l258) begin
+            pSnegN = bSneg;
+          end else begin
+            if(aReady) begin
+              pSnegN = (pSneg || pSzero);
+            end
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
+          if(aReady) begin
+            pSnegN = ($signed(pS) < $signed(14'h3fff));
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
+          pSnegN = bSneg;
+        end else begin
+          if(aReady) begin
+            pSnegN = (pSneg || pSzero);
+          end
+        end
+      end else begin
+        pSnegN = bSneg;
+      end
+    end
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
+          if(aReady) begin
+            pSnegN = ($signed(pS) < $signed(14'h3fff));
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
+        pSnegN = ($signed(_zz_bS_2) < $signed(14'h0));
+      end
+    end
+  end
+
+  always @(*) begin
+    pSzeroN = pSzero;
+    if(when_SpanWalker_l183) begin
+      pSzeroN = (! io_i_payload_x0[12]);
+    end
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
+          if(recoverFoundInside) begin
+            pSzeroN = bSzero;
+          end
+        end else begin
+          if(aReady) begin
+            pSzeroN = ($signed(pS) == $signed(14'h0001));
+          end
+        end
+      end else begin
+        if(recoverFoundInside) begin
+          pSzeroN = bSzero;
+        end else begin
+          if(when_SpanWalker_l258) begin
+            pSzeroN = bSzero;
+          end else begin
+            if(aReady) begin
+              pSzeroN = ($signed(pS) == $signed(14'h0001));
+            end
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
+          if(aReady) begin
+            pSzeroN = ($signed(pS) == $signed(14'h3fff));
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
+          pSzeroN = bSzero;
+        end else begin
+          if(aReady) begin
+            pSzeroN = ($signed(pS) == $signed(14'h0001));
+          end
+        end
+      end else begin
+        pSzeroN = bSzero;
+      end
+    end
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
+          if(aReady) begin
+            pSzeroN = ($signed(pS) == $signed(14'h3fff));
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
+        pSzeroN = ($signed(_zz_bS_2) == $signed(14'h0));
+      end
+    end
+  end
+
+  always @(*) begin
+    pEnegN = pEneg;
+    if(when_SpanWalker_l183) begin
+      pEnegN = (_zz_bEneg ? ($signed(io_i_payload_x0) < $signed(io_i_payload_x1)) : ($signed(io_i_payload_x0) < $signed(13'h0201)));
+    end
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
+          if(recoverFoundInside) begin
+            pEnegN = bEneg;
+          end
+        end else begin
+          if(aReady) begin
+            pEnegN = ($signed(pE) <= $signed(14'h0));
+          end
+        end
+      end else begin
+        if(recoverFoundInside) begin
+          pEnegN = bEneg;
+        end else begin
+          if(when_SpanWalker_l258) begin
+            pEnegN = bEneg;
+          end else begin
+            if(aReady) begin
+              pEnegN = ($signed(pE) <= $signed(14'h0));
+            end
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
+          if(aReady) begin
+            pEnegN = ($signed(pE) < $signed(14'h3fff));
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
+          pEnegN = bEneg;
+        end else begin
+          if(aReady) begin
+            pEnegN = ($signed(pE) <= $signed(14'h0));
+          end
+        end
+      end else begin
+        pEnegN = bEneg;
+      end
+    end
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
+          if(aReady) begin
+            pEnegN = ($signed(pE) < $signed(14'h3fff));
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
+        pEnegN = ($signed(_zz_bE_1) < $signed(14'h0));
+      end
+    end
+  end
+
   assign io_i_ready = (((state == hng64_raster_W_AdvanceRow) && lastRowReached) && io_drained);
-  assign emitVisibleX = ((($signed(leftEdge_x) <= $signed(emitRight)) && ($signed(13'h0) <= $signed(emitRight))) && ($signed(leftEdge_x) < $signed(13'h0201)));
-  assign emitVisibleY = (($signed(13'h0) <= $signed(leftEdge_y)) && ($signed(leftEdge_y) < $signed(13'h0200)));
-  assign emitVisible = (emitVisibleX && emitVisibleY);
   assign io_o_valid = ((state == hng64_raster_W_EmitSpan) && emitVisible);
   assign io_o_payload_x0 = _zz_io_o_payload_x0;
   assign io_o_payload_x1 = _zz_io_o_payload_x1;
   assign io_o_payload_y = _zz_io_o_payload_y;
-  assign deadL = (((probe_e_0[50] && recL_0) || (probe_e_1[50] && recL_1)) || (probe_e_2[50] && recL_2));
-  assign deadR = (((probe_e_0[50] && recR_0) || (probe_e_1[50] && recR_1)) || (probe_e_2[50] && recR_2));
-  assign when_SpanWalker_l140 = ((state == hng64_raster_W_Idle) && io_i_valid);
+  assign emitRightN = ($signed(_zz_emitRightN) - $signed(13'h0001));
+  assign when_SpanWalker_l173 = (state == hng64_raster_W_SearchRightToExit);
+  always @(*) begin
+    pInN = pIn;
+    if(when_SpanWalker_l183) begin
+      pInN = ((($signed(51'h0) <= $signed(io_i_payload_edge_0)) && ($signed(51'h0) <= $signed(io_i_payload_edge_1))) && ($signed(51'h0) <= $signed(io_i_payload_edge_2)));
+    end
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
+          if(recoverFoundInside) begin
+            pInN = bIn;
+          end
+        end else begin
+          if(aReady) begin
+            pInN = ((($signed(51'h0) <= $signed(ahead_0_0)) && ($signed(51'h0) <= $signed(ahead_0_1))) && ($signed(51'h0) <= $signed(ahead_0_2)));
+          end
+        end
+      end else begin
+        if(recoverFoundInside) begin
+          pInN = bIn;
+        end else begin
+          if(when_SpanWalker_l258) begin
+            pInN = bIn;
+          end else begin
+            if(aReady) begin
+              pInN = ((($signed(51'h0) <= $signed(ahead_0_0)) && ($signed(51'h0) <= $signed(ahead_0_1))) && ($signed(51'h0) <= $signed(ahead_0_2)));
+            end
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
+          if(aReady) begin
+            pInN = ((($signed(51'h0) <= $signed(ahead_0_0)) && ($signed(51'h0) <= $signed(ahead_0_1))) && ($signed(51'h0) <= $signed(ahead_0_2)));
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
+          pInN = bIn;
+        end else begin
+          if(aReady) begin
+            pInN = ((($signed(51'h0) <= $signed(ahead_0_0)) && ($signed(51'h0) <= $signed(ahead_0_1))) && ($signed(51'h0) <= $signed(ahead_0_2)));
+          end
+        end
+      end else begin
+        pInN = bIn;
+      end
+    end
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
+          if(aReady) begin
+            pInN = ((($signed(51'h0) <= $signed(ahead_0_0)) && ($signed(51'h0) <= $signed(ahead_0_1))) && ($signed(51'h0) <= $signed(ahead_0_2)));
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
+        pInN = _zz_bIn;
+      end
+    end
+  end
+
+  always @(*) begin
+    deadLN = deadL;
+    if(when_SpanWalker_l224) begin
+      deadLN = (((probe_e_0[50] && recL_0) || (probe_e_1[50] && recL_1)) || (probe_e_2[50] && recL_2));
+    end
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
+          if(recoverFoundInside) begin
+            deadLN = bDeadL;
+          end
+        end else begin
+          if(aReady) begin
+            deadLN = (((ahead_0_0[50] && recL_0) || (ahead_0_1[50] && recL_1)) || (ahead_0_2[50] && recL_2));
+          end
+        end
+      end else begin
+        if(recoverFoundInside) begin
+          deadLN = bDeadL;
+        end else begin
+          if(when_SpanWalker_l258) begin
+            deadLN = bDeadL;
+          end else begin
+            if(aReady) begin
+              deadLN = (((ahead_0_0[50] && recL_0) || (ahead_0_1[50] && recL_1)) || (ahead_0_2[50] && recL_2));
+            end
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
+          if(aReady) begin
+            deadLN = (((ahead_0_0[50] && recL_0) || (ahead_0_1[50] && recL_1)) || (ahead_0_2[50] && recL_2));
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
+          deadLN = bDeadL;
+        end else begin
+          if(aReady) begin
+            deadLN = (((ahead_0_0[50] && recL_0) || (ahead_0_1[50] && recL_1)) || (ahead_0_2[50] && recL_2));
+          end
+        end
+      end else begin
+        deadLN = bDeadL;
+      end
+    end
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
+          if(aReady) begin
+            deadLN = (((ahead_0_0[50] && recL_0) || (ahead_0_1[50] && recL_1)) || (ahead_0_2[50] && recL_2));
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
+        deadLN = _zz_bDeadL;
+      end
+    end
+  end
+
+  always @(*) begin
+    deadRN = deadR;
+    if(when_SpanWalker_l224) begin
+      deadRN = (((probe_e_0[50] && recR_0) || (probe_e_1[50] && recR_1)) || (probe_e_2[50] && recR_2));
+    end
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l241) begin
+          if(recoverFoundInside) begin
+            deadRN = bDeadR;
+          end
+        end else begin
+          if(aReady) begin
+            deadRN = (((ahead_0_0[50] && recR_0) || (ahead_0_1[50] && recR_1)) || (ahead_0_2[50] && recR_2));
+          end
+        end
+      end else begin
+        if(recoverFoundInside) begin
+          deadRN = bDeadR;
+        end else begin
+          if(when_SpanWalker_l258) begin
+            deadRN = bDeadR;
+          end else begin
+            if(aReady) begin
+              deadRN = (((ahead_0_0[50] && recR_0) || (ahead_0_1[50] && recR_1)) || (ahead_0_2[50] && recR_2));
+            end
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l267) begin
+      if(!when_SpanWalker_l268) begin
+        if(!when_SpanWalker_l272) begin
+          if(aReady) begin
+            deadRN = (((ahead_0_0[50] && recR_0) || (ahead_0_1[50] && recR_1)) || (ahead_0_2[50] && recR_2));
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
+          deadRN = bDeadR;
+        end else begin
+          if(aReady) begin
+            deadRN = (((ahead_0_0[50] && recR_0) || (ahead_0_1[50] && recR_1)) || (ahead_0_2[50] && recR_2));
+          end
+        end
+      end else begin
+        deadRN = bDeadR;
+      end
+    end
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(!when_SpanWalker_l301) begin
+          if(aReady) begin
+            deadRN = (((ahead_0_0[50] && recR_0) || (ahead_0_1[50] && recR_1)) || (ahead_0_2[50] && recR_2));
+          end
+        end
+      end
+    end
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
+        deadRN = _zz_bDeadR;
+      end
+    end
+  end
+
+  assign when_SpanWalker_l183 = ((state == hng64_raster_W_Idle) && io_i_valid);
   assign _zz_aK_0_0 = (_zz__zz_aK_0_0 <<< 0);
   assign _zz_aK_0_1 = (_zz__zz_aK_0_1 <<< 0);
   assign _zz_aK_0_2 = (_zz__zz_aK_0_2 <<< 0);
@@ -16619,191 +17174,179 @@ module hng64_raster_SpanWalker (
   assign _zz_aK_3_0 = (_zz__zz_aK_3_0 <<< 2);
   assign _zz_aK_3_1 = (_zz__zz_aK_3_1 <<< 2);
   assign _zz_aK_3_2 = (_zz__zz_aK_3_2 <<< 2);
-  assign when_SpanWalker_l166 = (state == hng64_raster_W_Decide);
-  assign _zz_bS = ($signed(_zz__zz_bS) - $signed(_zz__zz_bS_1));
-  assign _zz_bE = ($signed(_zz__zz_bE) - $signed(_zz__zz_bE_1));
-  assign when_SpanWalker_l170 = ((($signed(51'h0) <= $signed(probe_e_0)) && ($signed(51'h0) <= $signed(probe_e_1))) && ($signed(51'h0) <= $signed(probe_e_2)));
-  assign when_SpanWalker_l178 = (state == hng64_raster_W_RecoverLeft);
-  assign when_SpanWalker_l179 = ((($signed(51'h0) <= $signed(probe_e_0)) && ($signed(51'h0) <= $signed(probe_e_1))) && ($signed(51'h0) <= $signed(probe_e_2)));
-  assign when_SpanWalker_l180 = (! recoverFoundInside);
-  assign when_SpanWalker_l184 = ($signed(pS) <= $signed(14'h0));
-  assign when_SpanWalker_l122 = ($signed(pS) < $signed(14'h0));
-  assign when_SpanWalker_l201 = (($signed(pS) <= $signed(14'h0)) || deadL);
-  assign when_SpanWalker_l210 = (state == hng64_raster_W_SearchRightToEnter);
-  assign when_SpanWalker_l211 = (((($signed(51'h0) <= $signed(probe_e_0)) && ($signed(51'h0) <= $signed(probe_e_1))) && ($signed(51'h0) <= $signed(probe_e_2))) && ($signed(14'h0) <= $signed(pS)));
-  assign when_SpanWalker_l215 = (($signed(14'h0) <= $signed(pE)) || deadR);
-  assign when_SpanWalker_l226 = (state == hng64_raster_W_SearchLeftToExit);
-  assign when_SpanWalker_l227 = ((($signed(51'h0) <= $signed(probe_e_0)) && ($signed(51'h0) <= $signed(probe_e_1))) && ($signed(51'h0) <= $signed(probe_e_2)));
-  assign when_SpanWalker_l228 = ($signed(pS) <= $signed(14'h0));
-  assign when_SpanWalker_l122_1 = ($signed(pS) < $signed(14'h0));
-  assign when_SpanWalker_l242 = (state == hng64_raster_W_SearchRightToExit);
-  assign when_SpanWalker_l243 = ((($signed(51'h0) <= $signed(probe_e_0)) && ($signed(51'h0) <= $signed(probe_e_1))) && ($signed(51'h0) <= $signed(probe_e_2)));
-  assign when_SpanWalker_l244 = ($signed(14'h0) <= $signed(pE));
+  assign _zz_bS = {{1{io_i_payload_x0[12]}}, io_i_payload_x0};
+  assign _zz_bS_1 = (($signed(13'h0) < $signed(io_i_payload_x0)) ? 14'h0 : _zz_bS);
+  assign _zz_bEneg = ($signed(io_i_payload_x1) < $signed(13'h0201));
+  assign _zz_bE = (_zz_bEneg ? _zz__zz_bE : _zz__zz_bE_2);
+  assign when_SpanWalker_l224 = (state == hng64_raster_W_Decide);
+  assign when_SpanWalker_l235 = (state == hng64_raster_W_RecoverLeft);
+  assign when_SpanWalker_l237 = (! recoverFoundInside);
+  assign when_SpanWalker_l241 = (pSneg || pSzero);
+  assign when_SpanWalker_l258 = ((pSneg || pSzero) || deadL);
+  assign when_SpanWalker_l267 = (state == hng64_raster_W_SearchRightToEnter);
+  assign when_SpanWalker_l268 = (pIn && (! pSneg));
+  assign when_SpanWalker_l272 = ((! pEneg) || deadR);
+  assign when_SpanWalker_l283 = (state == hng64_raster_W_SearchLeftToExit);
+  assign when_SpanWalker_l285 = (pSneg || pSzero);
+  assign when_SpanWalker_l299 = (state == hng64_raster_W_SearchRightToExit);
+  assign when_SpanWalker_l301 = (! pEneg);
   assign _zz_runR = ((($signed(51'h0) <= $signed(ahead_0_0)) && ($signed(51'h0) <= $signed(ahead_0_1))) && ($signed(51'h0) <= $signed(ahead_0_2)));
   assign _zz_runR_1 = 1'b0;
-  assign _zz_runR_2 = ($signed(pE) < $signed(14'h3fff));
   always @(*) begin
     case(state)
       hng64_raster_W_RecoverLeft : begin
-        _zz_runR_3 = ((_zz_runR == recoverFoundInside) && _zz_runR_1);
+        _zz_runR_2 = ((_zz_runR == recoverFoundInside) && _zz_runR_1);
       end
       hng64_raster_W_SearchRightToEnter : begin
-        _zz_runR_3 = ((! (_zz_runR && ($signed(14'h3fff) <= $signed(pS)))) && _zz_runR_2);
+        _zz_runR_2 = ((! (_zz_runR && aS_0)) && aE_0);
       end
       hng64_raster_W_SearchLeftToExit : begin
-        _zz_runR_3 = (_zz_runR && _zz_runR_1);
+        _zz_runR_2 = (_zz_runR && _zz_runR_1);
       end
       hng64_raster_W_SearchRightToExit : begin
-        _zz_runR_3 = (_zz_runR && _zz_runR_2);
+        _zz_runR_2 = (_zz_runR && aE_0);
       end
       default : begin
-        _zz_runR_3 = 1'b0;
+        _zz_runR_2 = 1'b0;
       end
     endcase
   end
 
-  assign _zz_runR_4 = ((($signed(51'h0) <= $signed(ahead_1_0)) && ($signed(51'h0) <= $signed(ahead_1_1))) && ($signed(51'h0) <= $signed(ahead_1_2)));
-  assign _zz_runR_5 = 1'b0;
-  assign _zz_runR_6 = ($signed(pE) < $signed(14'h3ffe));
+  assign _zz_runR_3 = ((($signed(51'h0) <= $signed(ahead_1_0)) && ($signed(51'h0) <= $signed(ahead_1_1))) && ($signed(51'h0) <= $signed(ahead_1_2)));
+  assign _zz_runR_4 = 1'b0;
   always @(*) begin
     case(state)
       hng64_raster_W_RecoverLeft : begin
-        _zz_runR_7 = ((_zz_runR_4 == recoverFoundInside) && _zz_runR_5);
+        _zz_runR_5 = ((_zz_runR_3 == recoverFoundInside) && _zz_runR_4);
       end
       hng64_raster_W_SearchRightToEnter : begin
-        _zz_runR_7 = ((! (_zz_runR_4 && ($signed(14'h3ffe) <= $signed(pS)))) && _zz_runR_6);
+        _zz_runR_5 = ((! (_zz_runR_3 && aS_1)) && aE_1);
       end
       hng64_raster_W_SearchLeftToExit : begin
-        _zz_runR_7 = (_zz_runR_4 && _zz_runR_5);
+        _zz_runR_5 = (_zz_runR_3 && _zz_runR_4);
       end
       hng64_raster_W_SearchRightToExit : begin
-        _zz_runR_7 = (_zz_runR_4 && _zz_runR_6);
+        _zz_runR_5 = (_zz_runR_3 && aE_1);
       end
       default : begin
-        _zz_runR_7 = 1'b0;
+        _zz_runR_5 = 1'b0;
       end
     endcase
   end
 
-  assign _zz_runR_8 = ((($signed(51'h0) <= $signed(ahead_2_0)) && ($signed(51'h0) <= $signed(ahead_2_1))) && ($signed(51'h0) <= $signed(ahead_2_2)));
-  assign _zz_runR_9 = 1'b0;
-  assign _zz_runR_10 = ($signed(pE) < $signed(14'h3ffd));
+  assign _zz_runR_6 = ((($signed(51'h0) <= $signed(ahead_2_0)) && ($signed(51'h0) <= $signed(ahead_2_1))) && ($signed(51'h0) <= $signed(ahead_2_2)));
+  assign _zz_runR_7 = 1'b0;
   always @(*) begin
     case(state)
       hng64_raster_W_RecoverLeft : begin
-        _zz_runR_11 = ((_zz_runR_8 == recoverFoundInside) && _zz_runR_9);
+        _zz_runR_8 = ((_zz_runR_6 == recoverFoundInside) && _zz_runR_7);
       end
       hng64_raster_W_SearchRightToEnter : begin
-        _zz_runR_11 = ((! (_zz_runR_8 && ($signed(14'h3ffd) <= $signed(pS)))) && _zz_runR_10);
+        _zz_runR_8 = ((! (_zz_runR_6 && aS_2)) && aE_2);
       end
       hng64_raster_W_SearchLeftToExit : begin
-        _zz_runR_11 = (_zz_runR_8 && _zz_runR_9);
+        _zz_runR_8 = (_zz_runR_6 && _zz_runR_7);
       end
       hng64_raster_W_SearchRightToExit : begin
-        _zz_runR_11 = (_zz_runR_8 && _zz_runR_10);
+        _zz_runR_8 = (_zz_runR_6 && aE_2);
       end
       default : begin
-        _zz_runR_11 = 1'b0;
+        _zz_runR_8 = 1'b0;
       end
     endcase
   end
 
-  assign runR = ((_zz_runR_3 && _zz_runR_7) && _zz_runR_11);
+  assign runR = ((_zz_runR_2 && _zz_runR_5) && _zz_runR_8);
   assign _zz_runL = ((($signed(51'h0) <= $signed(ahead_0_0)) && ($signed(51'h0) <= $signed(ahead_0_1))) && ($signed(51'h0) <= $signed(ahead_0_2)));
-  assign _zz_runL_1 = ($signed(14'h0001) < $signed(pS));
-  assign _zz_runL_2 = 1'b0;
+  assign _zz_runL_1 = 1'b0;
   always @(*) begin
     case(state)
       hng64_raster_W_RecoverLeft : begin
-        _zz_runL_3 = ((_zz_runL == recoverFoundInside) && _zz_runL_1);
+        _zz_runL_2 = ((_zz_runL == recoverFoundInside) && aS_0);
       end
       hng64_raster_W_SearchRightToEnter : begin
-        _zz_runL_3 = ((! (_zz_runL && 1'b0)) && _zz_runL_2);
+        _zz_runL_2 = ((! (_zz_runL && 1'b0)) && _zz_runL_1);
       end
       hng64_raster_W_SearchLeftToExit : begin
-        _zz_runL_3 = (_zz_runL && _zz_runL_1);
+        _zz_runL_2 = (_zz_runL && aS_0);
       end
       hng64_raster_W_SearchRightToExit : begin
-        _zz_runL_3 = (_zz_runL && _zz_runL_2);
+        _zz_runL_2 = (_zz_runL && _zz_runL_1);
       end
       default : begin
-        _zz_runL_3 = 1'b0;
+        _zz_runL_2 = 1'b0;
       end
     endcase
   end
 
-  assign _zz_runL_4 = ((($signed(51'h0) <= $signed(ahead_1_0)) && ($signed(51'h0) <= $signed(ahead_1_1))) && ($signed(51'h0) <= $signed(ahead_1_2)));
-  assign _zz_runL_5 = ($signed(14'h0002) < $signed(pS));
-  assign _zz_runL_6 = 1'b0;
+  assign _zz_runL_3 = ((($signed(51'h0) <= $signed(ahead_1_0)) && ($signed(51'h0) <= $signed(ahead_1_1))) && ($signed(51'h0) <= $signed(ahead_1_2)));
+  assign _zz_runL_4 = 1'b0;
   always @(*) begin
     case(state)
       hng64_raster_W_RecoverLeft : begin
-        _zz_runL_7 = ((_zz_runL_4 == recoverFoundInside) && _zz_runL_5);
+        _zz_runL_5 = ((_zz_runL_3 == recoverFoundInside) && aS_1);
       end
       hng64_raster_W_SearchRightToEnter : begin
-        _zz_runL_7 = ((! (_zz_runL_4 && 1'b0)) && _zz_runL_6);
+        _zz_runL_5 = ((! (_zz_runL_3 && 1'b0)) && _zz_runL_4);
       end
       hng64_raster_W_SearchLeftToExit : begin
-        _zz_runL_7 = (_zz_runL_4 && _zz_runL_5);
+        _zz_runL_5 = (_zz_runL_3 && aS_1);
       end
       hng64_raster_W_SearchRightToExit : begin
-        _zz_runL_7 = (_zz_runL_4 && _zz_runL_6);
+        _zz_runL_5 = (_zz_runL_3 && _zz_runL_4);
       end
       default : begin
-        _zz_runL_7 = 1'b0;
+        _zz_runL_5 = 1'b0;
       end
     endcase
   end
 
-  assign _zz_runL_8 = ((($signed(51'h0) <= $signed(ahead_2_0)) && ($signed(51'h0) <= $signed(ahead_2_1))) && ($signed(51'h0) <= $signed(ahead_2_2)));
-  assign _zz_runL_9 = ($signed(14'h0003) < $signed(pS));
-  assign _zz_runL_10 = 1'b0;
+  assign _zz_runL_6 = ((($signed(51'h0) <= $signed(ahead_2_0)) && ($signed(51'h0) <= $signed(ahead_2_1))) && ($signed(51'h0) <= $signed(ahead_2_2)));
+  assign _zz_runL_7 = 1'b0;
   always @(*) begin
     case(state)
       hng64_raster_W_RecoverLeft : begin
-        _zz_runL_11 = ((_zz_runL_8 == recoverFoundInside) && _zz_runL_9);
+        _zz_runL_8 = ((_zz_runL_6 == recoverFoundInside) && aS_2);
       end
       hng64_raster_W_SearchRightToEnter : begin
-        _zz_runL_11 = ((! (_zz_runL_8 && 1'b0)) && _zz_runL_10);
+        _zz_runL_8 = ((! (_zz_runL_6 && 1'b0)) && _zz_runL_7);
       end
       hng64_raster_W_SearchLeftToExit : begin
-        _zz_runL_11 = (_zz_runL_8 && _zz_runL_9);
+        _zz_runL_8 = (_zz_runL_6 && aS_2);
       end
       hng64_raster_W_SearchRightToExit : begin
-        _zz_runL_11 = (_zz_runL_8 && _zz_runL_10);
+        _zz_runL_8 = (_zz_runL_6 && _zz_runL_7);
       end
       default : begin
-        _zz_runL_11 = 1'b0;
+        _zz_runL_8 = 1'b0;
       end
     endcase
   end
 
-  assign runL = ((_zz_runL_3 && _zz_runL_7) && _zz_runL_11);
+  assign runL = ((_zz_runL_2 && _zz_runL_5) && _zz_runL_8);
   assign dead = (((state == hng64_raster_W_RecoverLeft) && deadL) || ((state == hng64_raster_W_SearchRightToEnter) && deadR));
-  assign _zz_here = ((($signed(51'h0) <= $signed(probe_e_0)) && ($signed(51'h0) <= $signed(probe_e_1))) && ($signed(51'h0) <= $signed(probe_e_2)));
-  assign _zz_here_1 = ($signed(14'h0) < $signed(pS));
-  assign _zz_here_2 = ($signed(pE) < $signed(14'h0));
+  assign _zz_here = ((! pSneg) && (! pSzero));
   always @(*) begin
     case(state)
       hng64_raster_W_RecoverLeft : begin
-        _zz_here_3 = ((_zz_here == recoverFoundInside) && _zz_here_1);
+        _zz_here_1 = ((pIn == recoverFoundInside) && _zz_here);
       end
       hng64_raster_W_SearchRightToEnter : begin
-        _zz_here_3 = ((! (_zz_here && ($signed(14'h0) <= $signed(pS)))) && _zz_here_2);
+        _zz_here_1 = ((! (pIn && (! pSneg))) && pEneg);
       end
       hng64_raster_W_SearchLeftToExit : begin
-        _zz_here_3 = (_zz_here && _zz_here_1);
+        _zz_here_1 = (pIn && _zz_here);
       end
       hng64_raster_W_SearchRightToExit : begin
-        _zz_here_3 = (_zz_here && _zz_here_2);
+        _zz_here_1 = (pIn && pEneg);
       end
       default : begin
-        _zz_here_3 = 1'b0;
+        _zz_here_1 = 1'b0;
       end
     endcase
   end
 
-  assign here = (_zz_here_3 && (! dead));
+  assign here = (_zz_here_1 && (! dead));
   assign jump = ((aReady && here) && (goRight ? runR : runL));
   assign _zz_probe_x = (goRight ? _zz__zz_probe_x : _zz__zz_probe_x_1);
   assign _zz_probe_x_1 = probeN_x;
@@ -16817,29 +17360,50 @@ module hng64_raster_SpanWalker (
   assign _zz_pS_1 = pSN;
   assign _zz_pE = (goRight ? _zz__zz_pE : _zz__zz_pE_1);
   assign _zz_pE_1 = pEN;
+  assign _zz_pSneg = (goRight ? ($signed(pS) < $signed(14'h3ffc)) : ($signed(pS) < $signed(14'h0004)));
+  assign _zz_pSneg_1 = pSnegN;
+  assign _zz_pSzero = (goRight ? ($signed(pS) == $signed(14'h3ffc)) : ($signed(pS) == $signed(14'h0004)));
+  assign _zz_pSzero_1 = pSzeroN;
+  assign _zz_pEneg = (goRight ? ($signed(pE) < $signed(14'h3ffc)) : ($signed(pE) < $signed(14'h0004)));
+  assign _zz_pEneg_1 = pEnegN;
+  assign _zz_pIn = ((($signed(51'h0) <= $signed(ahead_3_0)) && ($signed(51'h0) <= $signed(ahead_3_1))) && ($signed(51'h0) <= $signed(ahead_3_2)));
+  assign _zz_pIn_1 = pInN;
+  assign _zz_deadL = (((ahead_3_0[50] && recL_0) || (ahead_3_1[50] && recL_1)) || (ahead_3_2[50] && recL_2));
+  assign _zz_deadL_1 = deadLN;
+  assign _zz_deadR = (((ahead_3_0[50] && recR_0) || (ahead_3_1[50] && recR_1)) || (ahead_3_2[50] && recR_2));
+  assign _zz_deadR_1 = deadRN;
+  assign searching = ((((state == hng64_raster_W_RecoverLeft) || (state == hng64_raster_W_SearchRightToEnter)) || (state == hng64_raster_W_SearchLeftToExit)) || (state == hng64_raster_W_SearchRightToExit));
   assign remake = ((! aReady) && (! moved));
-  assign when_SpanWalker_l298 = ((jump || stepped) || remake);
-  assign when_SpanWalker_l298_1 = ((jump || stepped) || remake);
-  assign when_SpanWalker_l298_2 = ((jump || stepped) || remake);
-  assign when_SpanWalker_l298_3 = ((jump || stepped) || remake);
-  assign when_SpanWalker_l298_4 = ((jump || stepped) || remake);
-  assign when_SpanWalker_l298_5 = ((jump || stepped) || remake);
-  assign when_SpanWalker_l298_6 = ((jump || stepped) || remake);
-  assign when_SpanWalker_l298_7 = ((jump || stepped) || remake);
-  assign when_SpanWalker_l298_8 = ((jump || stepped) || remake);
-  assign when_SpanWalker_l298_9 = ((jump || stepped) || remake);
-  assign when_SpanWalker_l298_10 = ((jump || stepped) || remake);
-  assign when_SpanWalker_l298_11 = ((jump || stepped) || remake);
-  assign when_SpanWalker_l302 = ((state == hng64_raster_W_EmitSpan) && ((! emitVisible) || io_o_ready));
-  assign when_SpanWalker_l307 = (state == hng64_raster_W_AdvanceRow);
-  assign when_SpanWalker_l308 = (lastRowReached && io_drained);
+  assign aWrite = ((jump || stepped) || (! aReady));
+  assign _zz_aS_0 = (goRight ? ($signed(14'h3ffb) <= $signed(pS)) : ($signed(14'h0005) < $signed(pS)));
+  assign _zz_aS_0_1 = (stepped ? aS_1 : (goRight ? ($signed(14'h3fff) <= $signed(pS)) : ($signed(14'h0001) < $signed(pS))));
+  assign _zz_aE_0 = ($signed(pE) < $signed(14'h3ffb));
+  assign _zz_aE_0_1 = (stepped ? aE_1 : ($signed(pE) < $signed(14'h3fff)));
+  assign _zz_aS_1 = (goRight ? ($signed(14'h3ffa) <= $signed(pS)) : ($signed(14'h0006) < $signed(pS)));
+  assign _zz_aS_1_1 = (stepped ? aS_2 : (goRight ? ($signed(14'h3ffe) <= $signed(pS)) : ($signed(14'h0002) < $signed(pS))));
+  assign _zz_aE_1 = ($signed(pE) < $signed(14'h3ffa));
+  assign _zz_aE_1_1 = (stepped ? aE_2 : ($signed(pE) < $signed(14'h3ffe)));
+  assign _zz_aS_2 = (goRight ? ($signed(14'h3ff9) <= $signed(pS)) : ($signed(14'h0007) < $signed(pS)));
+  assign _zz_aS_2_1 = (stepped ? (goRight ? ($signed(14'h3ffc) <= $signed(pS)) : ($signed(14'h0004) < $signed(pS))) : (goRight ? ($signed(14'h3ffd) <= $signed(pS)) : ($signed(14'h0003) < $signed(pS))));
+  assign _zz_aE_2 = ($signed(pE) < $signed(14'h3ff9));
+  assign _zz_aE_2_1 = (stepped ? ($signed(pE) < $signed(14'h3ffc)) : ($signed(pE) < $signed(14'h3ffd)));
+  assign when_SpanWalker_l395 = ((state == hng64_raster_W_EmitSpan) && ((! emitVisible) || io_o_ready));
+  assign when_SpanWalker_l403 = (state == hng64_raster_W_AdvanceRow);
+  assign _zz_rowGuess_e_0 = ($signed(nextRowBase_e_0) + $signed(_zz__zz_rowGuess_e_0));
+  assign _zz_rowGuess_e_1 = ($signed(nextRowBase_e_1) + $signed(_zz__zz_rowGuess_e_1));
+  assign _zz_rowGuess_e_2 = ($signed(nextRowBase_e_2) + $signed(_zz__zz_rowGuess_e_2));
+  assign _zz_rowGuess_e_0_1 = ($signed(nextRowBase_e_0) + $signed(bma_0));
+  assign _zz_rowGuess_e_1_1 = ($signed(nextRowBase_e_1) + $signed(bma_1));
+  assign _zz_rowGuess_e_2_1 = ($signed(nextRowBase_e_2) + $signed(bma_2));
   assign _zz_rowGuess_x = (nextRowLeftBiased ? _zz__zz_rowGuess_x : nextRowBase_x);
-  assign _zz_rowGuess_y = (nextRowLeftBiased ? _zz__zz_rowGuess_y : _zz__zz_rowGuess_y_1);
-  assign _zz_rowGuess_e_0 = (nextRowLeftBiased ? _zz__zz_rowGuess_e_0 : _zz__zz_rowGuess_e_0_1);
-  assign _zz_rowGuess_e_1 = (nextRowLeftBiased ? _zz__zz_rowGuess_e_1 : _zz__zz_rowGuess_e_1_1);
-  assign _zz_rowGuess_e_2 = (nextRowLeftBiased ? _zz__zz_rowGuess_e_2 : _zz__zz_rowGuess_e_2_1);
-  assign _zz_bS_1 = ($signed(_zz__zz_bS_1_1) - $signed(_zz__zz_bS_1_2));
+  assign _zz_rowGuess_e_0_2 = (nextRowLeftBiased ? _zz_rowGuess_e_0_1 : _zz_rowGuess_e_0);
+  assign _zz_rowGuess_e_1_2 = (nextRowLeftBiased ? _zz_rowGuess_e_1_1 : _zz_rowGuess_e_1);
+  assign _zz_rowGuess_e_2_2 = (nextRowLeftBiased ? _zz_rowGuess_e_2_1 : _zz_rowGuess_e_2);
+  assign _zz_bS_2 = ($signed(_zz__zz_bS_2) - $signed(_zz__zz_bS_2_1));
   assign _zz_bE_1 = ($signed(_zz__zz_bE_1_1) - $signed(_zz__zz_bE_1_2));
+  assign _zz_bIn = (nextRowLeftBiased ? ((($signed(51'h0) <= $signed(_zz_rowGuess_e_0_1)) && ($signed(51'h0) <= $signed(_zz_rowGuess_e_1_1))) && ($signed(51'h0) <= $signed(_zz_rowGuess_e_2_1))) : ((($signed(51'h0) <= $signed(_zz_rowGuess_e_0)) && ($signed(51'h0) <= $signed(_zz_rowGuess_e_1))) && ($signed(51'h0) <= $signed(_zz_rowGuess_e_2))));
+  assign _zz_bDeadL = (nextRowLeftBiased ? (((_zz_rowGuess_e_0_1[50] && recL_0) || (_zz_rowGuess_e_1_1[50] && recL_1)) || (_zz_rowGuess_e_2_1[50] && recL_2)) : (((_zz_rowGuess_e_0[50] && recL_0) || (_zz_rowGuess_e_1[50] && recL_1)) || (_zz_rowGuess_e_2[50] && recL_2)));
+  assign _zz_bDeadR = (nextRowLeftBiased ? (((_zz_rowGuess_e_0_1[50] && recR_0) || (_zz_rowGuess_e_1_1[50] && recR_1)) || (_zz_rowGuess_e_2_1[50] && recR_2)) : (((_zz_rowGuess_e_0[50] && recR_0) || (_zz_rowGuess_e_1[50] && recR_1)) || (_zz_rowGuess_e_2[50] && recR_2)));
   assign _zz_state = (nextRowLeftBiased ? hng64_raster_W_RecoverLeft : hng64_raster_W_Decide);
   always @(posedge clk) begin
     if(reset) begin
@@ -16850,23 +17414,33 @@ module hng64_raster_SpanWalker (
       aValid <= 1'b0;
       lastRowReached <= 1'b0;
     end else begin
-      if(when_SpanWalker_l140) begin
+      `ifndef SYNTHESIS
+        `ifdef FORMAL
+          assert((! ((state == hng64_raster_W_EmitSpan) && (emitVisible != ((((($signed(leftEdge_x) <= $signed(emitRight)) && ($signed(13'h0) <= $signed(emitRight))) && ($signed(leftEdge_x) < $signed(13'h0201))) && ($signed(13'h0) <= $signed(rowY))) && ($signed(rowY) < $signed(13'h0200))))))); // SpanWalker.scala:L174
+        `else
+          if(!(! ((state == hng64_raster_W_EmitSpan) && (emitVisible != ((((($signed(leftEdge_x) <= $signed(emitRight)) && ($signed(13'h0) <= $signed(emitRight))) && ($signed(leftEdge_x) < $signed(13'h0201))) && ($signed(13'h0) <= $signed(rowY))) && ($signed(rowY) < $signed(13'h0200))))))) begin
+            $display("FAILURE SpanWalker: the span's visible register differs from its test"); // SpanWalker.scala:L174
+            $finish;
+          end
+        `endif
+      `endif
+      if(when_SpanWalker_l183) begin
         firstSpanPending <= 1'b1;
         state <= hng64_raster_W_Decide;
       end
-      if(when_SpanWalker_l166) begin
-        if(when_SpanWalker_l170) begin
+      if(when_SpanWalker_l224) begin
+        if(pIn) begin
           state <= hng64_raster_W_SearchLeftToExit;
         end else begin
           state <= hng64_raster_W_SearchRightToEnter;
         end
       end
-      if(when_SpanWalker_l178) begin
-        if(when_SpanWalker_l179) begin
-          if(when_SpanWalker_l180) begin
+      if(when_SpanWalker_l235) begin
+        if(pIn) begin
+          if(when_SpanWalker_l237) begin
             recoverFoundInside <= 1'b1;
           end
-          if(when_SpanWalker_l184) begin
+          if(when_SpanWalker_l241) begin
             recoverFoundInside <= 1'b0;
             state <= hng64_raster_W_SearchRightToExit;
           end
@@ -16875,17 +17449,17 @@ module hng64_raster_SpanWalker (
             recoverFoundInside <= 1'b0;
             state <= hng64_raster_W_SearchRightToExit;
           end else begin
-            if(when_SpanWalker_l201) begin
+            if(when_SpanWalker_l258) begin
               state <= hng64_raster_W_SearchRightToEnter;
             end
           end
         end
       end
-      if(when_SpanWalker_l210) begin
-        if(when_SpanWalker_l211) begin
+      if(when_SpanWalker_l267) begin
+        if(when_SpanWalker_l268) begin
           state <= hng64_raster_W_SearchRightToExit;
         end else begin
-          if(when_SpanWalker_l215) begin
+          if(when_SpanWalker_l272) begin
             if(firstSpanPending) begin
               nextRowLeftBiased <= 1'b0;
               lastRowReached <= ($signed(lastRow) <= $signed(_zz_lastRowReached));
@@ -16898,24 +17472,54 @@ module hng64_raster_SpanWalker (
           end
         end
       end
-      if(when_SpanWalker_l226) begin
-        if(when_SpanWalker_l227) begin
-          if(when_SpanWalker_l228) begin
+      if(when_SpanWalker_l283) begin
+        if(pIn) begin
+          if(when_SpanWalker_l285) begin
             state <= hng64_raster_W_SearchRightToExit;
           end
         end else begin
           state <= hng64_raster_W_SearchRightToExit;
         end
       end
-      if(when_SpanWalker_l242) begin
-        if(when_SpanWalker_l243) begin
-          if(when_SpanWalker_l244) begin
+      if(when_SpanWalker_l299) begin
+        if(pIn) begin
+          if(when_SpanWalker_l301) begin
             state <= hng64_raster_W_EmitSpan;
           end
         end else begin
           state <= hng64_raster_W_EmitSpan;
         end
       end
+      `ifndef SYNTHESIS
+        `ifdef FORMAL
+          assert((! (searching && (((pSneg != ($signed(pS) < $signed(14'h0))) || (pSzero != ($signed(pS) == $signed(14'h0)))) || (pEneg != ($signed(pE) < $signed(14'h0))))))); // SpanWalker.scala:L364
+        `else
+          if(!(! (searching && (((pSneg != ($signed(pS) < $signed(14'h0))) || (pSzero != ($signed(pS) == $signed(14'h0)))) || (pEneg != ($signed(pE) < $signed(14'h0))))))) begin
+            $display("FAILURE SpanWalker: a sign register differs from its value"); // SpanWalker.scala:L364
+            $finish;
+          end
+        `endif
+      `endif
+      `ifndef SYNTHESIS
+        `ifdef FORMAL
+          assert(((! ((searching || (state == hng64_raster_W_Decide)) && (pIn != ((($signed(51'h0) <= $signed(probe_e_0)) && ($signed(51'h0) <= $signed(probe_e_1))) && ($signed(51'h0) <= $signed(probe_e_2)))))) && (! (searching && ((deadL != (((probe_e_0[50] && recL_0) || (probe_e_1[50] && recL_1)) || (probe_e_2[50] && recL_2))) || (deadR != (((probe_e_0[50] && recR_0) || (probe_e_1[50] && recR_1)) || (probe_e_2[50] && recR_2)))))))); // SpanWalker.scala:L366
+        `else
+          if(!((! ((searching || (state == hng64_raster_W_Decide)) && (pIn != ((($signed(51'h0) <= $signed(probe_e_0)) && ($signed(51'h0) <= $signed(probe_e_1))) && ($signed(51'h0) <= $signed(probe_e_2)))))) && (! (searching && ((deadL != (((probe_e_0[50] && recL_0) || (probe_e_1[50] && recL_1)) || (probe_e_2[50] && recL_2))) || (deadR != (((probe_e_0[50] && recR_0) || (probe_e_1[50] && recR_1)) || (probe_e_2[50] && recR_2)))))))) begin
+            $display("FAILURE SpanWalker: an edge sign register differs from the probe's"); // SpanWalker.scala:L366
+            $finish;
+          end
+        `endif
+      `endif
+      `ifndef SYNTHESIS
+        `ifdef FORMAL
+          assert((! ((aReady && searching) && (|{((aS_2 != (goRight ? ($signed(14'h3ffd) <= $signed(pS)) : ($signed(14'h0003) < $signed(pS)))) || (goRight && (aE_2 != ($signed(pE) < $signed(14'h3ffd))))),{((aS_1 != (goRight ? ($signed(14'h3ffe) <= $signed(pS)) : ($signed(14'h0002) < $signed(pS)))) || (goRight && (aE_1 != ($signed(pE) < $signed(14'h3ffe))))),((aS_0 != (goRight ? ($signed(14'h3fff) <= $signed(pS)) : ($signed(14'h0001) < $signed(pS)))) || (goRight && (aE_0 != ($signed(pE) < $signed(14'h3fff)))))}})))); // SpanWalker.scala:L391
+        `else
+          if(!(! ((aReady && searching) && (|{((aS_2 != (goRight ? ($signed(14'h3ffd) <= $signed(pS)) : ($signed(14'h0003) < $signed(pS)))) || (goRight && (aE_2 != ($signed(pE) < $signed(14'h3ffd))))),{((aS_1 != (goRight ? ($signed(14'h3ffe) <= $signed(pS)) : ($signed(14'h0002) < $signed(pS)))) || (goRight && (aE_1 != ($signed(pE) < $signed(14'h3ffe))))),((aS_0 != (goRight ? ($signed(14'h3fff) <= $signed(pS)) : ($signed(14'h0001) < $signed(pS)))) || (goRight && (aE_0 != ($signed(pE) < $signed(14'h3fff)))))}})))) begin
+            $display("FAILURE SpanWalker: a lookahead bound register differs from its value"); // SpanWalker.scala:L391
+            $finish;
+          end
+        `endif
+      `endif
       if(moved) begin
         aValid <= 1'b0;
       end else begin
@@ -16923,17 +17527,19 @@ module hng64_raster_SpanWalker (
           aValid <= 1'b1;
         end
       end
-      if(when_SpanWalker_l302) begin
+      if(when_SpanWalker_l395) begin
         firstSpanPending <= 1'b0;
         nextRowLeftBiased <= 1'b1;
         lastRowReached <= ($signed(lastRow) <= $signed(_zz_lastRowReached_2));
         state <= hng64_raster_W_AdvanceRow;
       end
-      if(when_SpanWalker_l307) begin
-        if(when_SpanWalker_l308) begin
-          state <= hng64_raster_W_Idle;
-          firstSpanPending <= 1'b0;
-          recoverFoundInside <= 1'b0;
+      if(when_SpanWalker_l403) begin
+        if(lastRowReached) begin
+          if(io_drained) begin
+            state <= hng64_raster_W_Idle;
+            firstSpanPending <= 1'b0;
+            recoverFoundInside <= 1'b0;
+          end
         end else begin
           recoverFoundInside <= 1'b0;
           state <= _zz_state;
@@ -16943,7 +17549,10 @@ module hng64_raster_SpanWalker (
   end
 
   always @(posedge clk) begin
-    if(when_SpanWalker_l140) begin
+    if(when_SpanWalker_l173) begin
+      emitVisible <= ((((($signed(leftEdge_x) <= $signed(emitRightN)) && ($signed(13'h0) <= $signed(emitRightN))) && ($signed(leftEdge_x) < $signed(13'h0201))) && ($signed(13'h0) <= $signed(rowY))) && ($signed(rowY) < $signed(13'h0200)));
+    end
+    if(when_SpanWalker_l183) begin
       bma_0 <= (_zz_bma_0 <<< 12);
       bma_1 <= (_zz_bma_1 <<< 12);
       bma_2 <= (_zz_bma_2 <<< 12);
@@ -16977,52 +17586,59 @@ module hng64_raster_SpanWalker (
       recR_1 <= (io_i_payload_a_1[24] || ($signed(io_i_payload_a_1) == $signed(25'h0)));
       recL_2 <= (! io_i_payload_a_2[24]);
       recR_2 <= (io_i_payload_a_2[24] || ($signed(io_i_payload_a_2) == $signed(25'h0)));
+      bIn <= ((($signed(51'h0) <= $signed(io_i_payload_edge_0)) && ($signed(51'h0) <= $signed(io_i_payload_edge_1))) && ($signed(51'h0) <= $signed(io_i_payload_edge_2)));
       rowGuess_x <= io_i_payload_x0;
-      rowGuess_y <= io_i_payload_y0;
       rowGuess_e_0 <= io_i_payload_edge_0;
       rowGuess_e_1 <= io_i_payload_edge_1;
       rowGuess_e_2 <= io_i_payload_edge_2;
       bookmark_x <= io_i_payload_x0;
-      bookmark_y <= io_i_payload_y0;
       bookmark_e_0 <= io_i_payload_edge_0;
       bookmark_e_1 <= io_i_payload_edge_1;
       bookmark_e_2 <= io_i_payload_edge_2;
+      rowY <= io_i_payload_y0;
       visibleStart <= (($signed(13'h0) < $signed(io_i_payload_x0)) ? io_i_payload_x0 : 13'h0);
       visibleEnd <= (($signed(io_i_payload_x1) < $signed(13'h0201)) ? io_i_payload_x1 : 13'h0201);
+      bS <= _zz_bS_1;
+      bE <= _zz_bE;
+      bSneg <= io_i_payload_x0[12];
+      bSzero <= (! io_i_payload_x0[12]);
+      bEneg <= (_zz_bEneg ? ($signed(io_i_payload_x0) < $signed(io_i_payload_x1)) : ($signed(io_i_payload_x0) < $signed(13'h0201)));
       lastRow <= (($signed(io_i_payload_y1) < $signed(13'h0200)) ? io_i_payload_y1 : 13'h0200);
     end
-    if(when_SpanWalker_l166) begin
-      bS <= _zz_bS;
-      bE <= _zz_bE;
-      if(when_SpanWalker_l170) begin
+    if(when_SpanWalker_l224) begin
+      bDeadL <= (((probe_e_0[50] && recL_0) || (probe_e_1[50] && recL_1)) || (probe_e_2[50] && recL_2));
+      bDeadR <= (((probe_e_0[50] && recR_0) || (probe_e_1[50] && recR_1)) || (probe_e_2[50] && recR_2));
+      if(pIn) begin
         bookmark_x <= probe_x;
-        bookmark_y <= probe_y;
         bookmark_e_0 <= probe_e_0;
         bookmark_e_1 <= probe_e_1;
         bookmark_e_2 <= probe_e_2;
       end
     end
-    if(when_SpanWalker_l178) begin
-      if(when_SpanWalker_l179) begin
-        if(when_SpanWalker_l180) begin
+    if(when_SpanWalker_l235) begin
+      if(pIn) begin
+        if(when_SpanWalker_l237) begin
           bookmark_x <= probe_x;
-          bookmark_y <= probe_y;
           bookmark_e_0 <= probe_e_0;
           bookmark_e_1 <= probe_e_1;
           bookmark_e_2 <= probe_e_2;
           bS <= pS;
           bE <= pE;
+          bSneg <= pSneg;
+          bSzero <= pSzero;
+          bEneg <= pEneg;
+          bIn <= pIn;
+          bDeadL <= deadL;
+          bDeadR <= deadR;
         end
-        if(when_SpanWalker_l184) begin
-          if(when_SpanWalker_l122) begin
+        if(when_SpanWalker_l241) begin
+          if(pSneg) begin
             leftEdge_x <= ($signed(probe_x) + $signed(13'h0001));
-            leftEdge_y <= probe_y;
             leftEdge_e_0 <= ($signed(probe_e_0) + $signed(_zz_leftEdge_e_0));
             leftEdge_e_1 <= ($signed(probe_e_1) + $signed(_zz_leftEdge_e_1));
             leftEdge_e_2 <= ($signed(probe_e_2) + $signed(_zz_leftEdge_e_2));
           end else begin
             leftEdge_x <= probe_x;
-            leftEdge_y <= probe_y;
             leftEdge_e_0 <= probe_e_0;
             leftEdge_e_1 <= probe_e_1;
             leftEdge_e_2 <= probe_e_2;
@@ -17031,38 +17647,39 @@ module hng64_raster_SpanWalker (
       end else begin
         if(recoverFoundInside) begin
           leftEdge_x <= ($signed(probe_x) + $signed(13'h0001));
-          leftEdge_y <= probe_y;
           leftEdge_e_0 <= ($signed(probe_e_0) + $signed(_zz_leftEdge_e_0_2));
           leftEdge_e_1 <= ($signed(probe_e_1) + $signed(_zz_leftEdge_e_1_2));
           leftEdge_e_2 <= ($signed(probe_e_2) + $signed(_zz_leftEdge_e_2_2));
         end
       end
     end
-    if(when_SpanWalker_l210) begin
-      if(when_SpanWalker_l211) begin
+    if(when_SpanWalker_l267) begin
+      if(when_SpanWalker_l268) begin
         leftEdge_x <= probe_x;
-        leftEdge_y <= probe_y;
         leftEdge_e_0 <= probe_e_0;
         leftEdge_e_1 <= probe_e_1;
         leftEdge_e_2 <= probe_e_2;
         bookmark_x <= probe_x;
-        bookmark_y <= probe_y;
         bookmark_e_0 <= probe_e_0;
         bookmark_e_1 <= probe_e_1;
         bookmark_e_2 <= probe_e_2;
         bS <= pS;
         bE <= pE;
+        bSneg <= pSneg;
+        bSzero <= pSzero;
+        bEneg <= pEneg;
+        bIn <= pIn;
+        bDeadL <= deadL;
+        bDeadR <= deadR;
       end else begin
-        if(when_SpanWalker_l215) begin
+        if(when_SpanWalker_l272) begin
           if(firstSpanPending) begin
             nextRowBase_x <= rowGuess_x;
-            nextRowBase_y <= rowGuess_y;
             nextRowBase_e_0 <= rowGuess_e_0;
             nextRowBase_e_1 <= rowGuess_e_1;
             nextRowBase_e_2 <= rowGuess_e_2;
           end else begin
             nextRowBase_x <= bookmark_x;
-            nextRowBase_y <= bookmark_y;
             nextRowBase_e_0 <= bookmark_e_0;
             nextRowBase_e_1 <= bookmark_e_1;
             nextRowBase_e_2 <= bookmark_e_2;
@@ -17070,18 +17687,16 @@ module hng64_raster_SpanWalker (
         end
       end
     end
-    if(when_SpanWalker_l226) begin
-      if(when_SpanWalker_l227) begin
-        if(when_SpanWalker_l228) begin
-          if(when_SpanWalker_l122_1) begin
+    if(when_SpanWalker_l283) begin
+      if(pIn) begin
+        if(when_SpanWalker_l285) begin
+          if(pSneg) begin
             leftEdge_x <= ($signed(probe_x) + $signed(13'h0001));
-            leftEdge_y <= probe_y;
             leftEdge_e_0 <= ($signed(probe_e_0) + $signed(_zz_leftEdge_e_0_4));
             leftEdge_e_1 <= ($signed(probe_e_1) + $signed(_zz_leftEdge_e_1_4));
             leftEdge_e_2 <= ($signed(probe_e_2) + $signed(_zz_leftEdge_e_2_4));
           end else begin
             leftEdge_x <= probe_x;
-            leftEdge_y <= probe_y;
             leftEdge_e_0 <= probe_e_0;
             leftEdge_e_1 <= probe_e_1;
             leftEdge_e_2 <= probe_e_2;
@@ -17089,90 +17704,110 @@ module hng64_raster_SpanWalker (
         end
       end else begin
         leftEdge_x <= ($signed(probe_x) + $signed(13'h0001));
-        leftEdge_y <= probe_y;
         leftEdge_e_0 <= ($signed(probe_e_0) + $signed(_zz_leftEdge_e_0_6));
         leftEdge_e_1 <= ($signed(probe_e_1) + $signed(_zz_leftEdge_e_1_6));
         leftEdge_e_2 <= ($signed(probe_e_2) + $signed(_zz_leftEdge_e_2_6));
       end
     end
-    if(when_SpanWalker_l242) begin
-      if(when_SpanWalker_l243) begin
-        if(when_SpanWalker_l244) begin
-          emitRight <= ($signed(visibleEnd) - $signed(13'h0001));
+    if(when_SpanWalker_l299) begin
+      if(pIn) begin
+        if(when_SpanWalker_l301) begin
+          emitRight <= emitRightN;
         end
       end else begin
-        emitRight <= ($signed(probe_x) - $signed(13'h0001));
+        emitRight <= emitRightN;
       end
     end
     probe_x <= (jump ? _zz_probe_x : _zz_probe_x_1);
-    probe_y <= probeN_y;
     probe_e_0 <= (jump ? _zz_probe_e_0 : _zz_probe_e_0_1);
     probe_e_1 <= (jump ? _zz_probe_e_1 : _zz_probe_e_1_1);
     probe_e_2 <= (jump ? _zz_probe_e_2 : _zz_probe_e_2_1);
     pS <= (jump ? _zz_pS : _zz_pS_1);
     pE <= (jump ? _zz_pE : _zz_pE_1);
-    if(when_SpanWalker_l298) begin
+    pSneg <= (jump ? _zz_pSneg : _zz_pSneg_1);
+    pSzero <= (jump ? _zz_pSzero : _zz_pSzero_1);
+    pEneg <= (jump ? _zz_pEneg : _zz_pEneg_1);
+    pIn <= (jump ? _zz_pIn : _zz_pIn_1);
+    deadL <= (jump ? _zz_deadL : _zz_deadL_1);
+    deadR <= (jump ? _zz_deadR : _zz_deadR_1);
+    if(aWrite) begin
       ahead_0_0 <= ($signed(_zz_ahead_0_0) + $signed(_zz_ahead_0_0_2));
     end
-    if(when_SpanWalker_l298_1) begin
+    if(aWrite) begin
       ahead_0_1 <= ($signed(_zz_ahead_0_1) + $signed(_zz_ahead_0_1_2));
     end
-    if(when_SpanWalker_l298_2) begin
+    if(aWrite) begin
       ahead_0_2 <= ($signed(_zz_ahead_0_2) + $signed(_zz_ahead_0_2_2));
     end
-    if(when_SpanWalker_l298_3) begin
+    if(aWrite) begin
       ahead_1_0 <= ($signed(_zz_ahead_1_0) + $signed(_zz_ahead_1_0_2));
     end
-    if(when_SpanWalker_l298_4) begin
+    if(aWrite) begin
       ahead_1_1 <= ($signed(_zz_ahead_1_1) + $signed(_zz_ahead_1_1_2));
     end
-    if(when_SpanWalker_l298_5) begin
+    if(aWrite) begin
       ahead_1_2 <= ($signed(_zz_ahead_1_2) + $signed(_zz_ahead_1_2_2));
     end
-    if(when_SpanWalker_l298_6) begin
+    if(aWrite) begin
       ahead_2_0 <= ($signed(_zz_ahead_2_0) + $signed(_zz_ahead_2_0_2));
     end
-    if(when_SpanWalker_l298_7) begin
+    if(aWrite) begin
       ahead_2_1 <= ($signed(_zz_ahead_2_1) + $signed(_zz_ahead_2_1_2));
     end
-    if(when_SpanWalker_l298_8) begin
+    if(aWrite) begin
       ahead_2_2 <= ($signed(_zz_ahead_2_2) + $signed(_zz_ahead_2_2_2));
     end
-    if(when_SpanWalker_l298_9) begin
+    if(aWrite) begin
       ahead_3_0 <= ($signed(_zz_ahead_3_0) + $signed(_zz_ahead_3_0_2));
     end
-    if(when_SpanWalker_l298_10) begin
+    if(aWrite) begin
       ahead_3_1 <= ($signed(_zz_ahead_3_1) + $signed(_zz_ahead_3_1_2));
     end
-    if(when_SpanWalker_l298_11) begin
+    if(aWrite) begin
       ahead_3_2 <= ($signed(_zz_ahead_3_2) + $signed(_zz_ahead_3_2_2));
+    end
+    if(aWrite) begin
+      aS_0 <= (jump ? _zz_aS_0 : _zz_aS_0_1);
+      aE_0 <= (jump ? _zz_aE_0 : _zz_aE_0_1);
+    end
+    if(aWrite) begin
+      aS_1 <= (jump ? _zz_aS_1 : _zz_aS_1_1);
+      aE_1 <= (jump ? _zz_aE_1 : _zz_aE_1_1);
+    end
+    if(aWrite) begin
+      aS_2 <= (jump ? _zz_aS_2 : _zz_aS_2_1);
+      aE_2 <= (jump ? _zz_aE_2 : _zz_aE_2_1);
     end
     if(!moved) begin
       if(remake) begin
         aRight <= goRight;
       end
     end
-    if(when_SpanWalker_l302) begin
+    if(when_SpanWalker_l395) begin
       nextRowBase_x <= leftEdge_x;
-      nextRowBase_y <= leftEdge_y;
       nextRowBase_e_0 <= leftEdge_e_0;
       nextRowBase_e_1 <= leftEdge_e_1;
       nextRowBase_e_2 <= leftEdge_e_2;
     end
-    if(when_SpanWalker_l307) begin
-      if(!when_SpanWalker_l308) begin
+    if(when_SpanWalker_l403) begin
+      if(!lastRowReached) begin
         rowGuess_x <= _zz_rowGuess_x;
-        rowGuess_y <= _zz_rowGuess_y;
-        rowGuess_e_0 <= _zz_rowGuess_e_0;
-        rowGuess_e_1 <= _zz_rowGuess_e_1;
-        rowGuess_e_2 <= _zz_rowGuess_e_2;
-        bS <= _zz_bS_1;
+        rowGuess_e_0 <= _zz_rowGuess_e_0_2;
+        rowGuess_e_1 <= _zz_rowGuess_e_1_2;
+        rowGuess_e_2 <= _zz_rowGuess_e_2_2;
+        rowY <= ($signed(rowY) + $signed(13'h0001));
+        bS <= _zz_bS_2;
         bE <= _zz_bE_1;
+        bSneg <= ($signed(_zz_bS_2) < $signed(14'h0));
+        bSzero <= ($signed(_zz_bS_2) == $signed(14'h0));
+        bEneg <= ($signed(_zz_bE_1) < $signed(14'h0));
         bookmark_x <= _zz_rowGuess_x;
-        bookmark_y <= _zz_rowGuess_y;
-        bookmark_e_0 <= _zz_rowGuess_e_0;
-        bookmark_e_1 <= _zz_rowGuess_e_1;
-        bookmark_e_2 <= _zz_rowGuess_e_2;
+        bookmark_e_0 <= _zz_rowGuess_e_0_2;
+        bookmark_e_1 <= _zz_rowGuess_e_1_2;
+        bookmark_e_2 <= _zz_rowGuess_e_2_2;
+        bIn <= _zz_bIn;
+        bDeadL <= _zz_bDeadL;
+        bDeadR <= _zz_bDeadR;
       end
     end
   end
@@ -18556,7 +19191,7 @@ module hng64_raster_StreamFifo_8 (
   wire                logic_pop_sync_readArbitation_translated_payload_safe;
   wire                logic_pop_sync_readArbitation_fire;
   reg        [5:0]    logic_pop_sync_popReg;
-  reg [23:0] logic_ram [0:31];
+  (* ramstyle = "MLAB, no_rw_check" *) reg [23:0] logic_ram [0:31];
 
   assign _zz_logic_ram_port = {logic_push_onRam_write_payload_data_safe,{logic_push_onRam_write_payload_data_pend,{logic_push_onRam_write_payload_data_vLine,{logic_push_onRam_write_payload_data_victim,logic_push_onRam_write_payload_data_slot}}}};
   always @(posedge clk) begin

@@ -8,7 +8,7 @@
 #
 # --------------------------------------------------------------------------
 
-set_global_assignment -name TOP_LEVEL_ENTITY sys_top
+set_global_assignment -name TOP_LEVEL_ENTITY pinedra_top
 set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
 set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
 set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
@@ -54,33 +54,26 @@ set_global_assignment -name ROUTER_TIMING_OPTIMIZATION_LEVEL MAXIMUM
 set_global_assignment -name SEED 1
 set_global_assignment -name VERILOG_MACRO "DEBUG_ISSP=1"
 
-#set_global_assignment -name VERILOG_MACRO "MISTER_FB=1"
-
-#enable it only if 8bit indexed mode is used in core
-#set_global_assignment -name VERILOG_MACRO "MISTER_FB_PALETTE=1"
-
-#do not enable DEBUG_NOHDMI in release!
-#set_global_assignment -name VERILOG_MACRO "MISTER_DEBUG_NOHDMI=1"
-
-# disable bilinear filtering when downscaling
-#set_global_assignment -name VERILOG_MACRO "MISTER_DOWNSCALE_NN=1"
-
-# disable adaptive scanline filtering
 # hng64_raster.v: SpinalHDL's simulation-only checks and state names are left out
 set_global_assignment -name VERILOG_MACRO "SYNTHESIS=1"
-set_global_assignment -name VERILOG_MACRO "MISTER_DISABLE_ADAPTIVE=1"
 
-#use only 1MB per frame for scaler to free ~21MB DDR3 RAM
-#set_global_assignment -name VERILOG_MACRO "MISTER_SMALL_VBUF=1"
+# Pinedra's framework (rtl/pinedra/own): the device, its pins, and what its build makes first
+set_global_assignment -name FAMILY "Cyclone V"
+set_global_assignment -name DEVICE 5CSEBA6U23I7
+set_global_assignment -name DEVICE_FILTER_PACKAGE UFBGA
+set_global_assignment -name DEVICE_FILTER_PIN_COUNT 672
+set_global_assignment -name DEVICE_FILTER_SPEED_GRADE 7
+set_global_assignment -name ON_CHIP_BITSTREAM_DECOMPRESSION ON
+set_global_assignment -name ALLOW_SHIFT_REGISTER_MERGING_ACROSS_HIERARCHIES OFF
+source rtl/pinedra/own/pins.tcl
+set_global_assignment -name PRE_FLOW_SCRIPT_FILE "quartus_sh:scripts/pre_flow.tcl"
 
-# Disable YC / Composite output to save some resources
-set_global_assignment -name VERILOG_MACRO "MISTER_DISABLE_YC=1"
-
-# Disable ALSA audio output to save some resources
-#set_global_assignment -name VERILOG_MACRO "MISTER_DISABLE_ALSA=1"
-
-source sys/sys.tcl
-source sys/sys_analog.tcl
+# the SDRAM module's pins: their registers in the I/O cells (HyperNG64.sdc times them there)
+set_instance_assignment -name CURRENT_STRENGTH_NEW "MAXIMUM CURRENT" -to sdram_*
+set_instance_assignment -name FAST_OUTPUT_REGISTER ON -to sdram_*
+set_instance_assignment -name FAST_OUTPUT_ENABLE_REGISTER ON -to sdram_dq[*]
+set_instance_assignment -name FAST_INPUT_REGISTER ON -to sdram_dq[*]
+set_instance_assignment -name ALLOW_SYNCH_CTRL_USAGE OFF -to *|SDRAM_*
 # the sprite list copies (rtl/video/hng64_vbus.sv) are zero-filled over 12,288 words; the default limit is 5,000
 set_global_assignment -name VERILOG_CONSTANT_LOOP_LIMIT 20000
 source files.qip

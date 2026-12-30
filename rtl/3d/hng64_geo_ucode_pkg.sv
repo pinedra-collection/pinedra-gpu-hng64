@@ -11,4 +11,17 @@ package hng64_geo_ucode_pkg;
     localparam int GEO_ENTRY_UPLOAD = 89;
     localparam int GEO_REG_SAMSHO = 12;
     localparam int GEO_REG_VLEN = 13;
+    // ASHL's, SHLI's and SHRI's amounts in each program: 8-bit fields, the first lowest
+    localparam int GEO_ASHL_N_FRONT = 2;
+    localparam logic [127:0] GEO_ASHL_FRONT = 128'h00000000000000000000000000001401;    // [1, 20]
+    localparam int GEO_SHLI_N_FRONT = 12;
+    localparam logic [127:0] GEO_SHLI_FRONT = 128'h00000000201918171514100f0a080701;    // [1, 7, 8, 10, 15, 16, 20, 21, 23, 24, 25, 32]
+    localparam int GEO_SHRI_N_FRONT = 8;
+    localparam logic [127:0] GEO_SHRI_FRONT = 128'h0000000000000000180f0e0c08070501;    // [1, 5, 7, 8, 12, 14, 15, 24]
+    localparam int GEO_ASHL_N_BACK = 2;
+    localparam logic [127:0] GEO_ASHL_BACK = 128'h000000000000000000000000000023dd;    // [-35, 35]
+    localparam int GEO_SHLI_N_BACK = 4;
+    localparam logic [127:0] GEO_SHLI_BACK = 128'h00000000000000000000000029212015;    // [21, 32, 33, 41]
+    localparam int GEO_SHRI_N_BACK = 1;
+    localparam logic [127:0] GEO_SHRI_BACK = 128'h0000000000000000000000000000000a;    // [10]
 endpackage

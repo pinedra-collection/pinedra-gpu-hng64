@@ -119,7 +119,10 @@ module hng64_3d #(
         return b;
     endfunction
     wire [SW:0] rptr1 = ungray(rptr_1b);    // clk1x's view of rptr, late, so occ is never low
-    wire [SW:0] wptr3 = ungray(wptr_3b);    // clk3d's view of wptr, late
+    // clk3d's view of wptr, late, and decoded into a register: from wptr_3b through the decode, the
+    // subtract and the test for a slot into st it missed clk3d by 0.018 ns (08e40ea seed 4)
+    logic [SW:0] wptr3;
+    always_ff @(posedge clk3d) wptr3 <= ungray(wptr_3b);
     logic        kind [0:SLOTS-1];          // 1 upload, 0 clearing vblank
     logic        c_pend;
 
@@ -266,6 +269,10 @@ module hng64_3d #(
     wire           tq_full  = (tq_w - tq_r) == 9'd256;
     wire           tq_empty = tq_w == tq_r;
     wire           tq_cut   = cut && tq_r == cut_at;
+    // for the sequencer, a clock late: from tq_r through the compare into rs it missed clk3d by 0.497 ns
+    // (08e40ea seed 4). Once set it stays until `cut` is cleared, and rs tests `cut` with it.
+    logic          tq_cut_q;
+    always_ff @(posedge clk3d) tq_cut_q <= tq_cut;
     wire           tq_push  = g_valid && !tq_full;
     wire           tq_pop   = tq_v && tri_ready;
     assign g_ready   = !tq_full;
@@ -317,6 +324,18 @@ module hng64_3d #(
 
     logic br_idle;                          // every DDR3 command has reached the arbiter
     logic blk_seen, fin_seen;
+    // The rasteriser's busy is a clock late (its registers are in hng64_raster). It covers the clock a
+    // triangle leaves the queue (io.tri.valid is one of its terms), so it is high in the clock after,
+    // when tq_v is low.
+    wire r_busy_q = r_busy;
+    // the engine's busy too: from the back engine's emBusy through it and rptr's step into the slot
+    // table's read address it missed clk3d by 0.15 ns (30d5415 seed 1). `started` is a clock later
+    // to match (started_q): the engine is busy from the second clock after its start.
+    logic geo_busy_q, started_q;
+    always_ff @(posedge clk3d) begin
+        geo_busy_q <= geo_busy;
+        started_q  <= started;
+    end
 
     always_ff @(posedge clk3d) begin
         geo_start   <= 1'b0;
@@ -347,10 +366,12 @@ module hng64_3d #(
                     r_blk_start <= 1'b1;
                     st <= S_BLOCKW;
                 end
-                // and the blocked copy's last writes through the bridge before anything reads it
+                // and the blocked copy's last writes through the bridge before anything reads it. The
+                // copy's end is acted on from its register, a clock late: from the copy's count through
+                // its end and this test into st it was the worst clk3d path of e8d0441 seed 3 (+0.120 ns).
                 S_BLOCKW: begin
                     if (r_blk_done) blk_seen <= 1'b1;
-                    if ((r_blk_done || blk_seen) && br_idle) begin
+                    if (blk_seen && br_idle) begin
                         blk_seen <= 1'b0;
                         st <= S_INIT;
                     end
@@ -364,7 +385,7 @@ module hng64_3d #(
                 end
                 S_RUNW: begin
                     started <= 1'b1;
-                    if (started && !geo_busy && !g_valid) begin
+                    if (started && started_q && !geo_busy_q && !g_valid) begin
                         if (after_run) begin
                             rptr <= rptr + 1'b1;
                             if (geo_entry == 2'd2) upd_t <= !upd_t;
@@ -391,13 +412,10 @@ module hng64_3d #(
                         st <= S_CUT;
                     end
                 end
-                // eight reads; each word lands the clock after its address
+                // eight reads; each word lands the clock after its address (into `wrap`, below)
                 S_WRAP: begin
                     wj <= wj + 3'd1;
                     wk <= wk + 4'd1;
-                    if (wk != 4'd0)
-                        for (int n = 0; n < 4; n++)
-                            wrap[{wk[2:0] - 3'd1, 2'(n)}] <= wrap_q[31 - 8 * n -: 8];
                     if (wk == 4'd8) st <= S_GEO;
                 end
                 S_GEO: begin
@@ -425,14 +443,14 @@ module hng64_3d #(
 
             case (rs)
                 // every triangle before the mark through, then the buffer's last writes
-                R_RUN: if (tq_cut && !tq_v && !r_busy) begin
+                R_RUN: if (cut && tq_cut_q && !tq_v && !r_busy_q) begin
                     r_finish <= 1'b1;
                     rs <= R_FIN;
                 end
                 // the frame's writes through the bridge before it is offered
                 R_FIN: begin
                     if (r_done) fin_seen <= 1'b1;
-                    if ((r_done || fin_seen) && br_idle) begin
+                    if (fin_seen && br_idle) begin
                         fin_seen <= 1'b0;
                         show_v3  <= 1'b1;
                         show_p3  <= draw;
@@ -454,6 +472,13 @@ module hng64_3d #(
             endcase
         end
     end
+
+    // The wrap bytes, outside the reset: with it in their enable, rst3 missed clk3d by 0.265 ns
+    // (3c3a24a seed 3).
+    always_ff @(posedge clk3d)
+        if (st == S_WRAP && wk != 4'd0)
+            for (int n = 0; n < 4; n++)
+                wrap[{wk[2:0] - 3'd1, 2'(n)}] <= wrap_q[31 - 8 * n -: 8];
 
     // the 3D's DDR3 ports, on clk3d
     logic [27:0] v3_addr, t3_addr, z3_addr, w3_addr;

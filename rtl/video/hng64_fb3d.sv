@@ -10,7 +10,9 @@
 // no multiplies or divides in 2D video). Lines come in any order (flip screen renders them
 // backwards), which is why it is a table and not a running sum.
 //
-// A pass reads the displayed colour plane's row, 1 KB, as 128 DDR3 reads into this pass's bank of
+// A pass reads the displayed colour plane's row, 1 KB, as 16 DDR3 reads of eight words (the
+// client's LEN in hng64_core's hng64_ddram; a word a read, the commands of every line's 128 were a
+// third of what a line has when DDR3 takes four clocks more a command) into this pass's bank of
 // the line buffer, while the other engines run; the mixer reads the other bank, the x scroll added
 // to its address. A line outside the window, a disabled blit (fbcontrol[0] bit 0) or no finished
 // 3D frame yet reads as nothing.
@@ -126,13 +128,13 @@ module hng64_fb3d (
     typedef enum logic [2:0] { P_IDLE, P_WAIT, P_SETTLE, P_LOOK, P_READ } pstate_t;
     pstate_t    ps;
     logic       wbank;
-    logic [7:0] issued, landed;             // 128 each
+    logic [7:0] issued, landed;             // 16 reads, 128 words
     logic [8:0] row;
     logic       have [0:1];                 // the bank holds a row
 
     assign busy   = (ps != P_IDLE) || (ts != T_IDLE);
-    assign d_rd   = (ps == P_READ) && !issued[7];
-    assign d_addr = plane_base[shown_plane] + {9'd0, row, issued[6:0], 3'd0};
+    assign d_rd   = (ps == P_READ) && !issued[4];
+    assign d_addr = plane_base[shown_plane] + {9'd0, row, issued[3:0], 6'd0};
 
     always_ff @(posedge clk) begin
         if (reset) begin

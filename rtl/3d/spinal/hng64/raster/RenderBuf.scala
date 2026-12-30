@@ -118,10 +118,10 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
   }
 
   // ---- the fragment: colour, draw, z ---------------------------------------------------------------
-  // registered before the tag lookup (m2sPipe): from the texture cache's output through the prep,
-  // the lookup and the pending-slot pick in one clock missed clk2x by 3.6 ns. The hold outside
-  // F.Render comes after the register, so no fragment passes it during a clear or flush.
-  val prep = (io.i ~~ { t =>
+  // registered before the tag lookup (pV, pD: an m2sPipe written out): from the texture cache's
+  // output through the prep, the lookup and the pending-slot pick in one clock missed clk2x by 3.6 ns.
+  // The hold outside F.Render comes after the register, so no fragment passes it during a clear or flush.
+  val pin = io.i ~~ { t =>
     val o = RenderBuf.Frag()
     val f = t.f
     val pen = f.tex4bpp ? (f.nib ? t.texel(7 downto 4) | t.texel(3 downto 0)).resize(8 bits).asUInt | t.texel.asUInt
@@ -132,7 +132,17 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
     o.x := f.x
     o.y := f.y
     o
-  }).m2sPipe().haltWhen(fs =/= F.Render)
+  }
+  val prep = Stream(RenderBuf.Frag())
+  val pV = RegInit(False)
+  val pD = Reg(RenderBuf.Frag())
+  prep.valid := pV && fs === F.Render
+  prep.payload := pD
+  pin.ready := !pV || (prep.ready && fs === F.Render)
+  when(pin.ready) {
+    pV := pin.valid
+    pD := pin.payload
+  }
 
   // ---- entry: tags, LRU, pending victims ------------------------------------------------------------
   val tValid = Vec.fill(nSlots)(RegInit(False))
@@ -150,10 +160,36 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
   val line = e.y @@ e.x(8 downto 4)                  // 14 bits: 32 lines a row
   val set = line(setBits - 1 downto 0)
   val ltag = line(13 downto setBits)
-  val hitW = Vec((0 until nWays).map(w => tValid(set @@ U(w, 1 bits)) && tTag(set @@ U(w, 1 bits)) === ltag))
+  // The fragment's set, read as the fragment is registered: its two tags, their valid bits and its
+  // LRU bit, with what the fragment ahead writes on that clock. The tags change only as a fragment
+  // leaves the register, so these stay those of the set. Picked from the sixteen tags in the lookup's
+  // own clock, from the fragment's x through the pick, the compare, the hit and the miss into the
+  // pending slots it missed clk3d by 0.12 ns (a3f3bc0 seed 3), and by 0.17 ns into a tag (4d85be9
+  // seed 3).
+  val setV = Vec.fill(nWays)(Reg(Bool()))
+  val setTag = Vec.fill(nWays)(Reg(UInt(14 - setBits bits)))
+  val setLru = Reg(Bool())
+  val hitW = Vec((0 until nWays).map(w => setV(w) && setTag(w) === ltag))
   val hit = hitW.orR
-  val way = hit ? hitW(1).asUInt | lru(set).asUInt
+  val way = hit ? hitW(1).asUInt | setLru.asUInt
   val slot = set @@ way
+  val vicV = setV(setLru.asUInt)                      // the LRU way's line: a miss's victim
+  val vicTag = setTag(setLru.asUInt)
+  val nLine = pin.payload.y @@ pin.payload.x(8 downto 4)
+  val nSet = nLine(setBits - 1 downto 0)
+  when(pin.ready) {
+    val sameSet = prep.fire && set === nSet
+    for (w <- 0 until nWays) {
+      val wr = sameSet && !hit && way === w
+      setV(w) := wr || tValid(nSet @@ U(w, 1 bits))
+      setTag(w) := wr ? ltag | tTag(nSet @@ U(w, 1 bits))
+    }
+    setLru := sameSet ? !way.asBool | lru(nSet)
+  }
+  // simulation only
+  assert(!(prep.valid && ((0 until nWays).map(w => setV(w) =/= tValid(set @@ U(w, 1 bits)) ||
+    setTag(w) =/= tTag(set @@ U(w, 1 bits))).orR || setLru =/= lru(set))),
+    "RenderBuf: the registered set differs from the tags", FAILURE)
   val pendingHit = (0 until fillLines).map(k => pOcc(k) && pVic(k) && pLine(k) === line).orR
   val free = Vec(pOcc.map(!_)).asBits
   val freeSlot = OHToUInt(OHMasking.first(free))
@@ -172,16 +208,20 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
   fragIn.payload.miss := !hit
   // the miss's own record, for the fill to work ahead of the fragment. `safe`: no fragment since the
   // miss before uses the victim's slot, so only those up to that miss must be through.
-  // A miss's slot is the LRU way's, so its record is read through lru(set) (mSlot, below), not the
+  // A miss's slot is the LRU way's, so its record is read through the set's LRU bit (mSlot, below), not the
   // hit: from the tags through the compare, way and slot into the FIFO's write data it missed clk3d
   // by 0.02 ns (98ff04b seed 3).
   val fillRecs = StreamFifo(RenderBuf.Miss(slotBits, pendBits), 2 * fillLines)     // credits bound it
+  // MLABs, whose read is a register: as a block RAM its output, later than a register's by the RAM's
+  // own delay and its later clock, missed clk3d by 0.12 ns into the banks' write address (8d2d0ae
+  // seed 1) and by 0.08 ns through the victim's dirty bits into `written` (836f1f4 seed 5)
+  fillRecs.logic.ram.addAttribute("ramstyle", "MLAB, no_rw_check")
   val used = Reg(Bits(nSlots bits)) init (0)
-  val mSlot = set @@ lru(set).asUInt
+  val mSlot = set @@ setLru.asUInt
   fillRecs.io.push.valid := prep.fire && !hit
   fillRecs.io.push.payload.slot := mSlot
-  fillRecs.io.push.payload.victim := tValid(mSlot)
-  fillRecs.io.push.payload.vLine := tTag(mSlot) @@ set
+  fillRecs.io.push.payload.victim := vicV
+  fillRecs.io.push.payload.vLine := vicTag @@ set
   fillRecs.io.push.payload.pend := freeSlot
   fillRecs.io.push.payload.safe := !used(mSlot)
   when(prep.fire) {
@@ -197,11 +237,11 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
   val allocate = prep.fire && !hit
   // a free slot's victim fields are not looked at (pendingHit needs pOcc), so every free slot takes
   // the victim a miss here would have, and an allocation only marks one occupied. A miss replaces
-  // the LRU way, so that victim is read through lru(set), not the hit: from the lookup's hit into
+  // the LRU way, so that victim is read through the set's LRU bit, not the hit: from the lookup's hit into
   // these missed clk3d by 0.95 ns.
   for (k <- 0 until fillLines) when(!pOcc(k)) {
-    pVic(k) := tValid(mSlot)
-    pLine(k) := tTag(mSlot) @@ set
+    pVic(k) := vicV
+    pLine(k) := vicTag @@ set
   }
   when(prep.fire) {
     lru(set) := !way.asBool
@@ -211,7 +251,10 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
       pOcc(freeSlot) := True
     }
   }
-  when(release.valid) { pOcc(release.payload) := False }
+  // a clock after the fill: from the fill record through the victim's dirty bits into pOcc it missed
+  // clk3d by 0.11 ns (a3f3bc0 seed 3). The slot is free a clock later.
+  val releaseQ = release.stage()
+  when(releaseQ.valid) { pOcc(releaseQ.payload) := False }
   when(releaseWb.valid) { pOcc(releaseWb.payload) := False }
   credits := credits - U(allocate) + U(consume)
 
@@ -238,10 +281,15 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
   val fillQ = StreamFifo(Bool(), 2 * fillLines)
   val wrote = Flow(UInt(14 bits))                     // a victim's drain starting
   written.io.set << wrote
-  io.rdAddr.valid := asked.valid && askedReal && fillQ.io.push.ready
+  // fillQ is never full: a miss holds a credit from the lookup to its fill, and there are fillLines of
+  // them for the queue's 2 * fillLines. So its ready is not in the read's valid: from its pointers
+  // through that and the bridge's pick it missed clk3d by 0.55 ns into the bridge's command (836f1f4
+  // seed 5), and reached the texture side's block reads at +0.13 (f43a939 seed 3).
+  io.rdAddr.valid := asked.valid && askedReal
   io.rdAddr.payload := dBase + (asked.payload.line @@ U(0, 6 bits)).resize(28 bits)
-  asked.ready := fillQ.io.push.ready && (!askedReal || io.rdAddr.ready)
+  asked.ready := !askedReal || io.rdAddr.ready
   fillQ.io.push.valid := asked.valid && (!askedReal || io.rdAddr.ready)
+  assert(!(fillQ.io.push.valid && !fillQ.io.push.ready), "RenderBuf: fillQ is full", FAILURE)
   fillQ.io.push.payload := askedReal
 
   val gather = Reg(Vec(Bits(64 bits), 8))
@@ -280,12 +328,17 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
   object H extends SpinalEnum { val Wait, ReadVictim, Fill = newElement() }
   val hs = RegInit(H.Wait)
   val filled = RegInit(False)                         // the next miss's line is in, its fragment not yet through
-  val recs = fillRecs.io.pop
+  // the record in registers: from the queue's MLAB through mayFill and the fill's start into the banks'
+  // read address it missed clk3d by 0.11 ns (a502d6c seed 4)
+  val recs = fillRecs.io.pop.m2sPipe()
   val m = recs.payload
   recs.ready := False
   val vBuf = Reg(Vec(Bits(64 bits), 8))
   val vNow = Reg(Bits(16 bits))                       // an evicted line's words written this frame
   val vLeft = Reg(Bits(8 bits)) init (B(0, 8 bits))              // the victim's beats still to drain
+  // vLeft is not 0, set with it: from vLeft through the test, the fill's start and the address select
+  // into the banks' read it missed clk3d by 0.09 ns (4bf4d9b seed 4)
+  val vSome = RegInit(False)
   val vAddr = Reg(UInt(14 bits))
   val vPend = Reg(UInt(log2Up(fillLines) bits))
   val vRelease = Reg(Bool())                          // the drain frees vPend when it ends
@@ -315,7 +368,7 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
   val mayFill = recs.valid && !filled && (atHead || (m.safe && !(head.valid && grp(h.slot) === grp(m.slot))))
   val go = Bool()
   for (g <- 0 until 2) bankRdAddr(g) := go ? h.slot | rF.slot      // below: the fill's and drain's reads override
-  when(hs === H.Wait && mayFill && lineHere && vLeft === 0 && !grpBusy) {
+  when(hs === H.Wait && mayFill && lineHere && !vSome && !grpBusy) {
     bankRdAddr(grp(m.slot)) := m.slot                  // the victim's words, whole
     hs := H.ReadVictim
   }
@@ -329,6 +382,7 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
     vPend := m.pend
     vRelease := True
     vLeft := mask
+    vSome := drain
     wrote.valid := drain
     when(!drain) { release.valid := True; release.payload := m.pend }
     lineQ.io.pop.ready := fillQ.io.pop.payload
@@ -378,13 +432,14 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
   backW.payload.rel := dRest === 0 && dRelease
   backW.payload.relSlot := dPend
   when(backW.fire) { dLeft := dRest }
-  when(vLeft =/= 0 && (dLeft === 0 || (backW.ready && dRest === 0))) {
+  when(vSome && (dLeft === 0 || (backW.ready && dRest === 0))) {
     dBuf := vBuf
     dLeft := vLeft
     dAddr := vAddr
     dPend := vPend
     dRelease := vRelease
     vLeft := B(0, 8 bits)
+    vSome := False
   }
   releaseWb.valid := io.wr.fire && wq.io.pop.rel
   releaseWb.payload := wq.io.pop.relSlot
@@ -397,11 +452,14 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
   val sValid = RegInit(False)
   val cValid = RegInit(False)
   val sF, cF = Reg(RenderBuf.Waiting(slotBits))
-  // S's result, one-hot: the test on the read's word, by four banks, or that on a bypassed word. The
-  // pick of all 32 banks ahead of one register missed clk3d by 0.40 ns (83ae5bf seed 4).
-  val sPassRd = Reg(Bits(8 bits))
-  val sPassBy = Reg(Bool())
-  val sPass = sPassRd.orR || sPassBy
+  // S's result, one-hot: the test on the read's word, by two banks, or that on a bypassed word. The
+  // pick of all 32 banks ahead of one register missed clk3d by 0.40 ns (83ae5bf seed 4), and by four
+  // banks it was the clock's worst or second path in four seeds of six (84e5f17 seed 3, -0.02 ns).
+  val sPassRd = Reg(Bits(16 bits))
+  // the bypassed words', one register each: the pick of the three ahead of one register missed clk3d by
+  // 0.090 ns (3c3a24a seed 3)
+  val sPassBy = Reg(Bits(3 bits))
+  val sPass = sPassRd.orR || sPassBy.orR
   val cPass = Reg(Bool())
   val sWord, cWord = Reg(Bits(32 bits))
   val lastWr = RegInit(False)
@@ -432,16 +490,16 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
   // the read's test made in each bank and the pixel's picked after it: with the word picked first
   // (sixteen banks' 32 bits) it missed clk3d by 0.33 ns from the banks into sPass (64f9bd4 seed 6649)
   val passRead = Vec((0 until 2).flatMap(g => bankRd(g).map(passOf)))
-  val passBy, bypass = False
-  when(lastWr && lastSlot === rF.slot && lastPx === px) { bypass := True; passBy := passOf(lastWord) }
-  when(same(cValid && cPass, cF)) { bypass := True; passBy := passOf(cWord) }
-  when(same(sValid && sPass, sF)) { bypass := True; passBy := passOf(sWord) }
+  val byS = same(sValid && sPass, sF)               // the newest word first
+  val byC = same(cValid && cPass, cF) && !byS
+  val byL = lastWr && lastSlot === rF.slot && lastPx === px && !same(cValid && cPass, cF) && !byS
+  val bypass = byS || byC || byL
   val bank = grp(rF.slot) @@ px
   when(rMove) {
     sF := rF
-    for (q <- 0 until 8)
-      sPassRd(q) := !bypass && bank(4 downto 2) === q && Vec((0 until 4).map(k => passRead(4 * q + k)))(bank(1 downto 0))
-    sPassBy := passBy
+    for (q <- 0 until 16)
+      sPassRd(q) := !bypass && bank(4 downto 1) === q && (bank(0) ? passRead(2 * q + 1) | passRead(2 * q))
+    sPassBy := (byL && passOf(lastWord)) ## (byC && passOf(cWord)) ## (byS && passOf(sWord))
     sWord := tag.asBits ## rF.f.z.asBits
     sValid := True
   }.elsewhen(sMove) { sValid := False }
@@ -510,7 +568,11 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
   val anyBe = RegInit(False)
   val fLeft = Reg(Bits(8 bits)) init (B(0, 8 bits))               // fData's beats still to write
   val cLineOf = comb.pixel(17 downto 5)
-  val needFlush = comb.valid && anyBe && cLineOf =/= cLine
+  // C's fragment is of another line than cLine: compared as the fragment enters C, with the line C's
+  // last sets if that one goes in on the same clock. From cLine's compare through comb.ready and go
+  // into the banks' read address it missed clk3d by 0.27 ns (8d2d0ae seed 1).
+  val cDiff = Reg(Bool())
+  val needFlush = comb.valid && anyBe && cDiff
   val frameFlush = fs === F.Flush && anyBe
   val flushing = fLeft =/= 0
 
@@ -566,6 +628,10 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
     m.io.set.valid := cMove || sGo
     m.io.set.payload := cMove ? cLine | sLine(12 downto 0)
   }
+  when(sMove) {
+    val sLineOf = (sF.f.y @@ sF.f.x)(17 downto 5)
+    cDiff := comb.fire ? (sLineOf =/= cLineOf) | (sLineOf =/= cLine)
+  }
   when(comb.fire) {
     val off = comb.pixel(4 downto 0)
     anyBe := True
@@ -580,17 +646,20 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
 
   // ---- the frame's end: every fragment through, every dirty line and the combiner written -------------
   val pipeEmpty = !prep.valid && !frags.io.push.valid && frags.io.occupancy === 0 && rIdle && missQ.io.occupancy === 0 &&
-    fillRecs.io.occupancy === 0 &&
-    lineQ.io.occupancy === 0 && !looked.valid && !asked.valid && fillQ.io.occupancy === 0 && vLeft === 0 && dLeft === 0 && hs === H.Wait
+    fillRecs.io.occupancy === 0 && !recs.valid &&
+    lineQ.io.occupancy === 0 && !looked.valid && !asked.valid && fillQ.io.occupancy === 0 && !vSome && dLeft === 0 && hs === H.Wait
   val flushSlot = Reg(UInt(slotBits + 1 bits))
-  when(fs === F.Render && finishing && pipeEmpty && !io.i.valid) {
+  // The pipe was empty a clock ago and nothing has come since: tested in one clock, from the input's
+  // valid through pipeEmpty's terms into fs it missed clk3d by 0.28 ns (5af08cc seed 4).
+  val quiet = RegNext(fs === F.Render && finishing && pipeEmpty) init (False)
+  when(fs === F.Render && quiet && !prep.valid && !io.i.valid) {
     flushSlot := 0
     fs := F.Drain
   }
   // Drain: each dirty slot read whole into the victim buffer and written back
   val drainRead = RegInit(False)
   when(fs === F.Drain) { for (g <- 0 until 2) bankRdAddr(g) := flushSlot(slotBits - 1 downto 0) }     // nothing else reads then
-  when(fs === F.Drain && vLeft === 0 && !drainRead) {
+  when(fs === F.Drain && !vSome && !drainRead) {
     when(flushSlot.msb) {
       fs := F.Flush
     }.elsewhen(tValid(flushSlot(slotBits - 1 downto 0)) && dirty(flushSlot(slotBits - 1 downto 0)) =/= 0) {
@@ -605,21 +674,25 @@ case class RenderBuf(c: RasterConfig, fifoDepth: Int = 256, setBits: Int = 3, fi
     for (j <- 0 until 8) vBuf(j) := vic(2 * j + 1) ## vic(2 * j)
     vAddr := tTag(s) @@ s(slotBits - 1 downto 1)
     vLeft := dirty(s)
+    vSome := dirty(s) =/= 0
     vRelease := False
     dirty(s) := B(0, 8 bits)
     drainRead := False
     flushSlot := flushSlot + 1
   }
-  when(fs === F.Flush && vLeft === 0 && dLeft === 0 && !anyBe && sLine.msb && !flushing && !colourWq.valid && !backWq.valid && wq.io.occupancy === 0 && !wq.io.pop.valid) {
+  when(fs === F.Flush && !vSome && dLeft === 0 && !anyBe && sLine.msb && !flushing && !colourWq.valid && !backWq.valid && wq.io.occupancy === 0 && !wq.io.pop.valid) {
     fs := F.Done
   }
   when(fs === F.Done) {
     io.done := True
     for (k <- 0 until nSlots) tValid(k) := False      // the next frame's tag makes every line stale
+    setV.foreach(_ := False)
     fs := F.Idle
   }
 
   io.busy := fs =/= F.Idle
+  // simulation only
+  assert(vSome === (vLeft =/= 0), "RenderBuf: vSome differs from vLeft", FAILURE)
 }
 
 /** A bit for each of 2^lineBits lines, in 2^bankBits block RAMs: one set or, in each bank, one cleared

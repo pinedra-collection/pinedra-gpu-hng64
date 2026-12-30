@@ -20,15 +20,24 @@ module tb_host #(parameter int POLL = 1024) (
     output logic [15:0] ev_frame,
     output logic [8:0]  ev_line,
     input  logic [63:0] st_frames,
-    input  logic [31:0] st_late,
+    input  logic [63:0] st_late,
     input  logic [15:0] vid_frame,
     input  logic [10:0] ps2_key,
-    input  logic [31:0] joy0, joy1, joy2,
-    input  logic [15:0] joy0_l, joy1_l, joy2_l,
+    input  logic [31:0] joy0,
+    input  logic [15:0] joy0_l,
+    input  logic [36:0] pad_ev,
     input  logic [63:0] status,
     output logic [15:0] osd_hide,
+    input  logic [63:0] st_mem,
+    input  logic [31:0] disp_base,
+    output logic signed [4:0] pos_h, pos_v,
+    output logic [1:0]  pos_mix,
+    output logic [23:0] wait_max,
     output logic        opt_set,
     output logic [15:0] opt_new,
+    output logic        str_we,
+    output logic [9:0]  str_wa,
+    output logic [7:0]  str_wd,
     output logic [5:0]  rq_fill,        // replies waiting in hng64_host_ddr
     input  logic        DDRAM_BUSY,
     output logic [7:0]  DDRAM_BURSTCNT,
@@ -50,14 +59,15 @@ module tb_host #(parameter int POLL = 1024) (
     always_ff @(posedge clk1x) idle <= inflight == 8'd0;
 
     arm_host #(.POLL(POLL)) dut (
-        .clk(clk1x), .rst, .restart, .brd_rst, .brd_idle(idle),
+        .clk(clk1x), .rst, .restart, .warm(1'b0), .brd_rst, .brd_idle(idle),
         .m_read, .m_write, .m_addr, .m_burst, .m_be, .m_be_hi, .m_wdata, .m_wdata_hi, .m_waitn,
         .m_rvalid, .m_rdata, .m_rdata_hi,
         .hw_valid, .hw_ready, .hw_sel, .hw_addr, .hw_be, .hw_wdata,
         .ev_valid, .ev_ready, .ev_vblank, .ev_clear, .ev_frame, .ev_line,
         .st_frames, .st_late, .vid_frame,
-        .ps2_key, .ps2_mouse(25'd0), .ps2_mouse_ext(16'd0), .joy0, .joy1, .joy2, .joy0_l, .joy0_r(16'd0), .joy1_l, .joy2_l, .status,
-        .osd_hide, .opt_set, .opt_new
+        .ps2_key, .ps2_mouse(25'd0), .ps2_mouse_ext(16'd0), .joy0, .joy0_l, .joy0_r(16'd0), .pad_ev, .status,
+        .st_mem, .disp_base, .pos_h, .pos_v, .pos_mix, .wait_max,
+        .osd_hide, .opt_set, .opt_new, .str_we, .str_wa, .str_wd
     );
 
     // the 3D's part: depth lines read one after the other, and a word written every fourth clock
@@ -104,6 +114,7 @@ module tb_host #(parameter int POLL = 1024) (
         .clk(clk2x), .reset(rst),
         .DDRAM_BUSY, .DDRAM_BURSTCNT, .DDRAM_ADDR, .DDRAM_DOUT, .DDRAM_DOUT_READY, .DDRAM_RD,
         .DDRAM_DIN, .DDRAM_BE, .DDRAM_WE,
+        .b_req(1'b0), .b_addr(29'd0), .b_din(64'd0), .b_valid(1'b0), .b_last(1'b0), .b_take(),
         .w_addr, .w_din, .w_be, .w_valid, .w_urgent(1'b0), .w_free, .w_ready,
         .c_addr, .c_rd, .c_ready, .c_data, .c_valid, .dbg_inflight(inflight));
 

@@ -35,6 +35,10 @@ PLLJ_PLLSPE_INFO.txt
 *_netlist
 *.cdf
 build_id.v
+# made before a compile (scripts/pre_flow.tcl)
+/cfgstr.mif
+/yc_sin.mif
+rtl/pinedra/own/ip/pll_core_one.v
 c5_pin_model_dump.txt
 
 # Staged-build worktree (scripts/build_staged.py) and its logs

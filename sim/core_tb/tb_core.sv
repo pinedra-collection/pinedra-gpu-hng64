@@ -10,6 +10,10 @@ module tb_core (
     input  logic        por,
     input  logic        reset,
     input  logic        flip,
+    input  logic        ilace, prog,
+    input  logic signed [4:0] pos_h, pos_v,
+    input  logic  [1:0] mix,
+    output logic        slow, retimed,
 
     input  logic        ioctl_download,
     input  logic        ioctl_wr,
@@ -17,7 +21,7 @@ module tb_core (
     output logic        ioctl_wait,
 
     output logic [63:0] st_frames,
-    output logic [31:0] st_late,
+    output logic [63:0] st_late,
     output logic [15:0] vid_frame,
     output logic  [8:0] vid_pass,
     output logic        vid_pass_v,
@@ -27,6 +31,12 @@ module tb_core (
     output logic        late_now,           // a line's pass could not start in time, this clock
     output logic [15:0] pass_max = 16'd0,   // the longest pass while pass_en, in clk2x clocks (a line is 3,840)
     input  logic        pass_en,
+
+    output logic  [1:0] fb_pub,
+    output logic        fb_live,
+    input  logic  [1:0] fb_scan,
+    output logic [15:0] fb_drop,
+    output logic        pan_on,
 
     input  logic        DDRAM_BUSY,
     output logic  [7:0] DDRAM_BURSTCNT,
@@ -39,6 +49,7 @@ module tb_core (
     output logic        DDRAM_WE,
 
     output logic        ce_pix,
+    output logic        f1,
     output logic        hblank,
     output logic        vblank,
     output logic        hsync,
@@ -59,6 +70,7 @@ module tb_core (
     assign showing = dut.shown_valid == dut.show_valid && dut.shown_plane == dut.show_plane;
     assign vid_pass   = dut.vid_pass;
     assign vid_pass_v = dut.vid_pass_v;
+    assign pan_on     = dut.pan_on;
 
     hng64_host_file u_file (
         .clk(clk1x), .reset(reset),
@@ -90,7 +102,8 @@ module tb_core (
         .ev_valid(ev_valid), .ev_ready(ev_ready), .ev_vblank(ev_vblank), .ev_clear(ev_clear),
         .ev_frame(ev_frame), .ev_line(ev_line),
         .st_frames(st_frames), .st_late(st_late), .vid_frame(vid_frame),
-        .board_reset(board_reset), .flip(flip),
+        .board_reset(board_reset), .flip(flip), .ilace(ilace), .prog(prog), .pos_h(pos_h), .pos_v(pos_v), .mix(mix), .slow(slow), .retimed(retimed),
+        .fb_pub(fb_pub), .fb_pub_t(), .fb_live(fb_live), .fb_scan(fb_scan), .fb_drop(fb_drop),
         .m_read(1'b0), .m_write(1'b0), .m_addr(32'd0), .m_burst(11'd0), .m_be(4'd0), .m_be_hi(4'd0),
         .m_wdata(32'd0), .m_wdata_hi(32'd0), .m_waitn(), .m_rvalid(), .m_rdata(), .m_rdata_hi(),
         .SDRAM_A(SDRAM_A), .SDRAM_DQ(SDRAM_DQ), .SDRAM_DQML(SDRAM_DQML), .SDRAM_DQMH(SDRAM_DQMH),
@@ -100,7 +113,7 @@ module tb_core (
         .DDRAM_BUSY(DDRAM_BUSY), .DDRAM_BURSTCNT(DDRAM_BURSTCNT), .DDRAM_ADDR(DDRAM_ADDR),
         .DDRAM_DOUT(DDRAM_DOUT), .DDRAM_DOUT_READY(DDRAM_DOUT_READY), .DDRAM_RD(DDRAM_RD),
         .DDRAM_DIN(DDRAM_DIN), .DDRAM_BE(DDRAM_BE), .DDRAM_WE(DDRAM_WE),
-        .ce_pix(ce_pix), .hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank),
+        .ce_pix(ce_pix), .hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank), .f1(f1),
         .r(r), .g(g), .b(b),
         .dbg_layer_off(6'd0), .dbg_late(), .dbg_ddr_inflight(), .dbg_3d(), .dbg_3d_tri(),
         .dbg_3d_up(), .dbg_vid(dvid), .dbg_spr(), .dbg_tq(), .dbg_sc(), .dbg_rc());

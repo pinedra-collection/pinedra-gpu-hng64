@@ -1013,7 +1013,8 @@ def export(out_dir):
     """The assembled microcode and tables for rtl/3d/hng64_geo.sv, into out_dir (rtl/3d):
     hng64_geo_front.hex (2,048 words) and hng64_geo_back.hex (512), 49 bits a line (op 6 | d 9 | a 9
     | b 9 | imm 16, from the top), zero after the program; hng64_geo_rsq.hex and hng64_geo_rcp.hex,
-    the tables; hng64_geo_ucode_pkg.sv, the entry points and the registers the glue sets."""
+    the tables; hng64_geo_ucode_pkg.sv, the entry points, the registers the glue sets and the immediate
+    shifts each program uses."""
     import geom_int as gi
     from geo_engine import OP
     out = Path(out_dir)
@@ -1044,6 +1045,16 @@ def export(out_dir):
             f.write(f"    localparam int GEO_ENTRY_{k.upper()} = {entries[k]};\n")
         for k in ("samsho", "vlen"):
             f.write(f"    localparam int GEO_REG_{k.upper()} = {regs[k]};\n")
+        # the immediate shifts each program uses: the engine picks among these, each a wiring
+        f.write("    // ASHL's, SHLI's and SHRI's amounts in each program: 8-bit fields, the first lowest\n")
+        for name, prog in (("front", code), ("back", back)):
+            for op in ("ASHL", "SHLI", "SHRI"):
+                ks = sorted({i for o, _, _, _, i in prog if o == op})
+                assert len(ks) <= 16, f"{name}: {len(ks)} {op} amounts, over 16"
+                assert all(-128 < k < 128 if op == "ASHL" else 0 <= k < 64 for k in ks), f"{name}: {op} {ks}"
+                bits = "".join(f"{k & 0xFF:02x}" for k in reversed(ks + [0] * (16 - len(ks))))
+                f.write(f"    localparam int GEO_{op}_N_{name.upper()} = {len(ks)};\n")
+                f.write(f"    localparam logic [127:0] GEO_{op}_{name.upper()} = 128'h{bits};    // {ks}\n")
         f.write("endpackage\n")
     return len(code), len(back)
 

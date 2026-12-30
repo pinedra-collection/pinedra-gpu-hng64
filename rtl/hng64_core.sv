@@ -39,7 +39,7 @@ module hng64_core (
 
     // for its status words, clk1x but vid_frame, clk2x
     output logic [63:0] st_frames,
-    output logic [31:0] st_late,
+    output logic [63:0] st_late,
     output logic [15:0] vid_frame,      // vblanks since power-up
     output logic        board_reset,
 
@@ -54,7 +54,19 @@ module hng64_core (
     output logic        m_rvalid,
     output logic [31:0] m_rdata, m_rdata_hi,
 
+    // the picture for HDMI, clk2x (hng64_fbout): the buffer with the last whole frame, of three
+    // from FB_BASE a megabyte apart, and the one HDMI took last
+    output logic  [1:0] fb_pub,
+    output logic        fb_pub_t,       // toggles as fb_pub changes
+    output logic        fb_live,        // a frame has been written since the board left reset
+    input  logic  [1:0] fb_scan,
+    output logic [15:0] fb_drop,        // lines not written
+
     input  logic        flip,           // the picture turned 180 degrees, from the next frame
+    input  logic        ilace,          // 15 kHz: a field a frame (hng64_vtiming)
+    input  logic        prog,           // ... of the even lines every time
+    input  logic signed [4:0] pos_h, pos_v,     // the analog picture's position, and its flicker filter
+    input  logic  [1:0] mix,
 
     // SDRAM
     output logic [12:0] SDRAM_A,
@@ -82,6 +94,9 @@ module hng64_core (
 
     // video, clk2x
     output logic        ce_pix,
+    output logic        f1,
+    output logic        slow,           // what goes out is 15 kHz
+    output logic        retimed,        // toggles as the lines' or the fields' length changes
     output logic        hsync,
     output logic        vsync,
     output logic        hblank,
@@ -110,6 +125,10 @@ module hng64_core (
     // plane (1 MB), two colour planes (512 KB each).
     localparam logic [27:0] D3_TEX = 28'hE000000, D3_DEPTH = 28'hF000000,
                             D3_COL0 = 28'hF100000, D3_COL1 = 28'hF180000;
+    // the picture's three buffers, a megabyte each from 0x3F400000, and the ARM's word for its panel
+    // (docs/HOST_PORT.md)
+    localparam logic  [7:0] FB_MB   = 8'hF4;
+    localparam logic [27:0] PAN_CTL = 28'h100_8010;
     logic        show_valid, show_plane, shown_valid, shown_plane;
     logic [27:0] plane_base [0:1];
 
@@ -134,6 +153,7 @@ module hng64_core (
     logic [31:0] dl_wdata;
     logic        fr_end, fr_busy, fin_t, upd_t;
     logic  [8:0] vid_pass;
+    logic [15:0] vid_nlate, vid_nskip;
     logic        vid_pass_v, vb_snap, vb_done, snapshot, snapshot_done;
 
     hng64_host u_host (
@@ -142,7 +162,7 @@ module hng64_core (
         .hw_be(hw_be), .hw_wdata(hw_wdata),
         .ev_valid(ev_valid), .ev_ready(ev_ready), .ev_vblank(ev_vblank), .ev_clear(ev_clear),
         .ev_frame(ev_frame), .ev_line(ev_line),
-        .st_frames(st_frames), .st_late(st_late),
+        .st_frames(st_frames), .st_late(st_late), .vid_nlate(vid_nlate), .vid_nskip(vid_nskip),
         .scr_base(scr_base), .scr_size(scr_size), .spr_base(spr_base), .spr_size(),
         .tex_base(tex_base), .tex_size(tex_size), .vert_base(vert_base), .vert_size(vert_size),
         .samsho(samsho), .pal3d_fixed(pal3d_fixed),
@@ -170,8 +190,8 @@ module hng64_core (
         .v_valid(vram_valid),
         .w_addr(tv_addr), .w_we(tv_we), .w_be(tv_be), .w_data(tv_wdata), .w_ready(tv_ready));
 
-    // ---- DDR3: the two tile ROMs, the 3D's four readers and writer, and arm_host --------------------
-    localparam int NDDR = 7;            // scrtile, sprtile, verts, textures, depth, 3D line, arm_host
+    // ---- DDR3: the two tile ROMs, the 3D's four readers and writer, arm_host and the panel -------------
+    localparam int NDDR = 8;            // scrtile, sprtile, verts, textures, depth, 3D line, arm_host, panel
     logic [25:0] srom_addr, prom_addr;
     logic        srom_rd, prom_rd;
     logic [63:0] ddr_data;
@@ -190,6 +210,11 @@ module hng64_core (
     logic        dw_valid, dw_ready, dw_free;
     logic [27:0] h_addr;
     logic        h_rd;
+    logic [27:0] pn_addr;
+    logic        pn_rd;
+    logic        fbw_req, fbw_valid, fbw_last, fbw_take;
+    logic [28:0] fbw_addr;
+    logic [63:0] fbw_din;
 
     // The tile ROMs' bases are on 1 MB boundaries (docs/HOST_PORT.md), so only the top eight bits are
     // added: the full 28-bit add from an engine's address into the arbiter's queue missed clk2x by
@@ -204,6 +229,7 @@ module hng64_core (
         c_addr[4] = z3_addr;                            c_rd[4] = z3_rd;
         c_addr[5] = f3_addr;                            c_rd[5] = f3_rd;
         c_addr[6] = h_addr;                             c_rd[6] = h_rd;
+        c_addr[7] = pn_addr;                            c_rd[7] = pn_rd;
     end
 
     // arm_host's reads, and its writes ahead of the 3D's
@@ -217,16 +243,18 @@ module hng64_core (
         .g_ready(w3_ready),
         .w_addr(dw_addr), .w_din(dw_data), .w_be(dw_be), .w_valid(dw_valid), .w_free(dw_free), .w_ready(dw_ready));
 
-    // the tile ROM, sprite ROM and 3D line fetch feed a line that must be ready when it is shown; the
-    // ARM waits on its ring, whose reads are few (docs/HOST_PORT.md)
-    hng64_ddram #(.N(NDDR), .PRIO(7'b1100011), .ORD(7'b0011100),
-                  .LEN({4'd1, 4'd1, 4'd8, 4'd4, 4'd1, 4'd1, 4'd1})) u_ddr (
+    // the tile ROM, sprite ROM, 3D line fetch and the panel's row feed a line that must be ready when
+    // it is shown; the ARM waits on its ring, whose reads are few (docs/HOST_PORT.md)
+    hng64_ddram #(.N(NDDR), .PRIO(8'b11100011), .ORD(8'b00011100),
+                  .LEN({4'd8, 4'd1, 4'd8, 4'd8, 4'd4, 4'd1, 4'd1, 4'd1})) u_ddr (
         .clk(clk2x), .reset(por),
         .DDRAM_BUSY(DDRAM_BUSY), .DDRAM_BURSTCNT(DDRAM_BURSTCNT), .DDRAM_ADDR(DDRAM_ADDR),
         .DDRAM_DOUT(DDRAM_DOUT), .DDRAM_DOUT_READY(DDRAM_DOUT_READY), .DDRAM_RD(DDRAM_RD),
         .DDRAM_DIN(DDRAM_DIN), .DDRAM_BE(DDRAM_BE), .DDRAM_WE(DDRAM_WE),
         .w_addr(dw_addr), .w_din(dw_data), .w_be(dw_be),
         .w_valid(dw_valid), .w_urgent(w3_urgent), .w_free(dw_free), .w_ready(dw_ready),
+        .b_req(fbw_req), .b_addr(fbw_addr), .b_din(fbw_din), .b_valid(fbw_valid), .b_last(fbw_last),
+        .b_take(fbw_take),
         .c_addr(c_addr), .c_rd(c_rd), .c_ready(c_ready), .c_data(ddr_data), .c_valid(c_valid),
         .dbg_inflight(dbg_ddr_inflight));
 
@@ -247,6 +275,13 @@ module hng64_core (
     logic  [2:0] vid_sched;
     logic  [8:0] line, px_x;
     logic [23:0] px_rgb;
+    logic        pan_on, pan_get, pan_bank, pan_sel;
+    logic  [6:0] pan_row;
+    logic  [7:0] pan_col;
+    logic [15:0] pan_px;
+    logic        fp_we, fp_sol, fp_eol;
+    logic  [8:0] fp_x, fp_y;
+    logic [23:0] fp_rgb;
 
     hng64_vbus u_vbus (
         .clk1x(clk1x), .clk2x(clk2x), .reset(board_reset),
@@ -286,15 +321,32 @@ module hng64_core (
         .dbg_busy(vid_busy), .dbg_spr(dbg_spr), .dbg_tq(dbg_tq), .dbg_sc(dbg_sc), .dbg_rc(dbg_rc), .dbg_we(), .dbg_x(), .dbg_pix());
 
     hng64_vtiming u_timing (
-        .clk(clk2x), .reset(por), .blank(board_reset), .flip(flip),
+        .clk(clk2x), .reset(por), .blank(board_reset), .flip(flip), .ilace(ilace), .prog(prog), .pos_h(pos_h), .pos_v(pos_v), .mix(mix), .slow(slow), .retimed(retimed),
         .vis_x0(vis_x0), .vis_y0(vis_y0), .vis_w(vis_w), .vis_h(vis_h),
-        .ce_pix(ce_pix), .hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank),
+        .ce_pix(ce_pix), .hsync(hsync), .vsync(vsync), .hblank(hblank), .vblank(vblank), .f1(f1),
         .r(r), .g(g), .b(b),
         .line_start(line_start), .line(line), .frame_start(frame_start), .busy(vbusy),
         .snapshot(vb_snap), .snapshot_done(vb_done),
         .px_we(px_we), .px_x(px_x), .px_rgb(px_rgb),
+        .pan_on(pan_on), .pan_get(pan_get), .pan_row(pan_row), .pan_bank(pan_bank),
+        .pan_col(pan_col), .pan_sel(pan_sel), .pan_px(pan_px),
+        .fp_we(fp_we), .fp_x(fp_x), .fp_y(fp_y), .fp_rgb(fp_rgb), .fp_sol(fp_sol), .fp_eol(fp_eol),
         .vid_frame(vid_frame), .vid_pass(vid_pass), .vid_pass_v(vid_pass_v),
+        .n_late(vid_nlate), .n_skip(vid_nskip),
         .dbg_late(dbg_late), .dbg_sched(vid_sched));
+
+    hng64_panel #(.CTL(PAN_CTL)) u_panel (
+        .clk(clk2x), .reset(board_reset), .frame_start(frame_start),
+        .get(pan_get), .row(pan_row), .bank(pan_bank), .on(pan_on),
+        .d_addr(pn_addr), .d_rd(pn_rd), .d_ready(c_ready[7]), .d_valid(c_valid[7]), .d_data(ddr_data),
+        .col(pan_col), .sel(pan_sel), .px(pan_px));
+
+    hng64_fbout #(.FB_MB(FB_MB)) u_fbout (
+        .clk(clk2x), .por(por), .blank(board_reset),
+        .fp_we(fp_we), .fp_x(fp_x), .fp_y(fp_y), .fp_rgb(fp_rgb), .fp_sol(fp_sol), .fp_eol(fp_eol),
+        .b_req(fbw_req), .b_addr(fbw_addr), .b_din(fbw_din), .b_valid(fbw_valid), .b_last(fbw_last),
+        .b_take(fbw_take),
+        .pub(fb_pub), .pub_t(fb_pub_t), .live(fb_live), .scan(fb_scan), .wr(), .n_drop(fb_drop));
 
     // ---- 3D ---------------------------------------------------------------------------------------------
     assign plane_base[0] = D3_COL0;

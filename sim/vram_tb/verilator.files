@@ -1,0 +1,4 @@
+rtl/memory/sdram/sdram.sv
+rtl/memory/hng64_sdram.sv
+sim/common/sdram_chip_model_wide.sv
+sim/vram_tb/tb_vram.sv

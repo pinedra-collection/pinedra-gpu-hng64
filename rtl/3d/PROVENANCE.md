@@ -16,8 +16,11 @@ microcode does (`geo_engine.setup_record`). Its TMU and pixel pipeline do not fi
 
 - Upstream: https://github.com/fayalalebrun/SpinalVoodoo, commit 28d1435, files
   `src/voodoo/raster/TriangleSetup.scala`, `SpanWalker.scala`, `Rasterizer.scala`
-- Licence: the repository has none. One has been asked of the author; reuse assumes it is granted
-  (user decision). If it is refused, these three files are rewritten.
+- Licence: CERN-OHL-W-2.0 (`LICENSE.CERN-OHL-W-2.0`), given by the author in commit 92c56af, where the three files are the
+  same as at 28d1435, and in https://github.com/fayalalebrun/SpinalVoodoo/issues/4: "It should allow you to incorporate it
+  into your own cores (provided any improvements to SpinalVoodoo are made open-source)."
+- Here: `TriangleSetup.scala`, `SpanWalker.scala` and `Raster.scala` in `spinal/hng64/raster/`, and the modules made from them
+  in `hng64_raster.v`, are under the same licence, with the changes below.
 - Taken: the bounding box, edge functions with the top-left rule, the parameter start at the first
   pixel centre, and the span walker's states and search order.
 - Changed for HNG64:
@@ -32,6 +35,8 @@ microcode does (`geo_engine.setup_record`). Its TMU and pixel pipeline do not fi
     buffer's last row;
   - the walker carries only the edges; `SpanParams.scala` (ours) gives each span its parameters
     from the triangle's origin, the same integers the walked parameters would be;
+  - the walker's searches go up to four pixels a step, and its signs and bounds are registers kept with the probe;
+  - the span rasteriser gives two pixels a clock;
   - the span walker's RecoverLeft bug below is fixed.
 
 ### A bug in SpinalVoodoo's SpanWalker

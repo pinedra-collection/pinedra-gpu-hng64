@@ -1,4 +1,8 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: CERN-OHL-W-2.0
+// From SpinalVoodoo by fayalalebrun, https://github.com/fayalalebrun/SpinalVoodoo, src/voodoo/raster/TriangleSetup.scala
+// at commit 28d1435. Modified for this core from 2026-10-01 on: HNG64's widths, sequential, five parameters.
+// Source location of this version: https://github.com/pinedra-collection/pinedra-gpu-hng64
+// Licence: rtl/3d/LICENSE.CERN-OHL-W-2.0. All changes: rtl/3d/PROVENANCE.md.
 package hng64.raster
 
 import spinal.core._

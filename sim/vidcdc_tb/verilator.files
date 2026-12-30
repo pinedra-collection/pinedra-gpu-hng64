@@ -1,0 +1,2 @@
+rtl/video/hng64_vidcdc.sv
+sim/vidcdc_tb/tb_vidcdc.sv

@@ -121,6 +121,7 @@ module tb_video (
     end
 
     hng64_ddram #(.N(2)) u_ddr (
+        .b_req(1'b0), .b_addr(29'd0), .b_din(64'd0), .b_valid(1'b0), .b_last(1'b0), .b_take(),
         .w_addr(29'd0), .w_din(64'd0), .w_be(8'd0), .w_valid(1'b0), .w_urgent(1'b0), .w_free(1'b0), .w_ready(),
         .clk(clk), .reset(reset),
         .DDRAM_BUSY(DDRAM_BUSY), .DDRAM_BURSTCNT(DDRAM_BURSTCNT), .DDRAM_ADDR(DDRAM_ADDR),
